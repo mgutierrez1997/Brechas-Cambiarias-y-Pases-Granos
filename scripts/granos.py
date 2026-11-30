@@ -84,6 +84,34 @@ def a3500(desde, hasta):
     return out
 
 
+def limpiar_disponible(disp, salto=0.15):
+    """Un valor por día y grano (en el cambio de año conviven dos símbolos DIS) y sin saltos de un solo día."""
+    out = []
+    for grano in GRANOS:
+        rows = sorted((r for r in disp if r["grano"] == grano), key=lambda r: r["fecha"])
+        por_dia = {}
+        for r in rows:
+            por_dia.setdefault(r["fecha"], []).append(r)
+        serie, prev = [], None
+        for f in sorted(por_dia):
+            cands = por_dia[f]
+            if prev is not None and len(cands) > 1:
+                cands.sort(key=lambda r: abs(float(r["pesos"]) / prev - 1))
+            elegido = cands[0]
+            serie.append(elegido)
+            prev = float(elegido["pesos"])
+        limpia = []
+        for i, r in enumerate(serie):
+            if 0 < i < len(serie) - 1:
+                a, b, c = (float(serie[j]["pesos"]) for j in (i - 1, i, i + 1))
+                if abs(b / a - 1) > salto and abs(b / c - 1) > salto:
+                    print(f"  descarto {grano} {r['fecha']}: {b:.0f} (vecinos {a:.0f} / {c:.0f})")
+                    continue
+            limpia.append(r)
+        out += limpia
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--desde", default=INICIO.isoformat())
@@ -118,6 +146,7 @@ def main():
                         "interes_abierto": f"{float(x['openInterest'] or 0):.0f}"})
         print(f"  acumulado: {len(disp)} disponibles, {len(fut)} futuros")
 
+    disp = limpiar_disponible(disp)
     disp.sort(key=lambda r: (r["fecha"], r["grano"]))
     fut.sort(key=lambda r: (r["fecha"], r["grano"], r["simbolo"]))
     with (OUT / "disponible.csv").open("w", newline="") as fh:

@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Granos en dólares A3500 y pases de A3 Mercados</title>
+<meta name="description" content="Precios históricos de soja, maíz, trigo y girasol en USD al tipo de cambio A3500, curva de futuros y pases históricos de A3 Mercados (ex Matba Rofex).">
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+<style>
+:root{
+  --bg:#ffffff;--panel:#f7f7f5;--fg:#1d1d1b;--muted:#6b6b66;--line:#e3e2dc;
+  --soja:#3f8f3a;--maiz:#d9a21b;--trigo:#b5651d;--girasol:#3b6fd8;--hist:#b9b8b1;
+  --bad:#cf4b45;--ok:#2f9a5b;--grid:#ecebe6;--ref:#b9b8b1;--pop:#ffffff;--shadow:0 6px 24px rgba(0,0,0,.12);
+  --serif:Georgia,"Times New Roman",serif;--sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#191918;--panel:#222220;--fg:#ecebe6;--muted:#a3a29b;--line:#34332f;
+  --soja:#6cc463;--maiz:#f0c04a;--trigo:#e08d4a;--girasol:#7aa2f7;--hist:#5b5a55;
+  --bad:#ef7a73;--ok:#5cc98a;--grid:#2c2b28;--ref:#5b5a55;--pop:#2a2a27;--shadow:0 6px 24px rgba(0,0,0,.5);
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:15px;line-height:1.45}
+.bx{max-width:1180px;margin:0 auto;padding:20px 20px 48px;display:flex;flex-direction:column;gap:22px}
+nav{display:flex;gap:4px;font-size:14px}
+nav a{padding:6px 12px;border-radius:8px;color:var(--muted);text-decoration:none;border:1px solid transparent}
+nav a[aria-current="page"]{color:var(--fg);border-color:var(--line);background:var(--panel);font-weight:600}
+h1{font-family:var(--serif);font-weight:400;font-size:30px;margin:0}
+.lede{margin:6px 0 0;color:var(--muted);max-width:75ch}
+.lede b{color:var(--fg);font-weight:600;font-variant-numeric:tabular-nums}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.card,.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px;min-width:0}
+.card h2,.panel h2{margin:0;font-size:16px;font-weight:600;display:flex;align-items:center;gap:8px}
+.big{font-family:var(--serif);font-size:32px;font-variant-numeric:tabular-nums;margin:8px 0 2px}
+.big small{font-family:var(--sans);font-size:13px;color:var(--muted)}
+.sub{margin:2px 0 0;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.sub b{color:var(--fg);font-weight:600}
+.up{color:var(--ok)}.down{color:var(--bad)}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;flex:none}
+.panel{display:flex;flex-direction:column;gap:12px}
+.cap{margin:0;font-size:12px;color:var(--muted)}
+.ctrls{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{font:inherit;font-size:13px;padding:6px 14px;background:transparent;color:var(--muted);border:0;border-right:1px solid var(--line);cursor:pointer}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed="true"]{background:var(--bg);color:var(--fg);font-weight:600}
+select{font:inherit;font-size:13px;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg)}
+label.l{font-size:12px;color:var(--muted);display:inline-flex;align-items:center;gap:6px}
+.legend{display:flex;flex-wrap:wrap;gap:8px}
+.legend button{font:inherit;font-size:12px;display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--fg);cursor:pointer}
+.legend button[aria-pressed="false"]{opacity:.45}
+.chart{position:relative;min-height:340px;width:100%}
+.chart svg{display:block;width:100%;overflow:visible}
+.chart .tick text{fill:var(--muted);font-size:12px;font-family:var(--sans)}
+.chart .domain{stroke:var(--ref)}
+.chart .tick line{stroke:var(--grid)}
+.chart rect.ov{touch-action:pan-y}
+.tip{position:absolute;pointer-events:none;background:var(--pop);border:1px solid var(--line);box-shadow:var(--shadow);border-radius:8px;padding:8px 10px;font-size:12px;min-width:170px;z-index:2;font-variant-numeric:tabular-nums}
+.tip .t{font-weight:600;margin-bottom:4px}
+.tip .h{margin:6px 0 2px;padding-top:6px;border-top:1px solid var(--line);color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+.tip .r{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.tip .r span:first-child{display:inline-flex;align-items:center;gap:6px;color:var(--muted)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:18px}
+@media (max-width:860px){.two{grid-template-columns:1fr}}
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
+th,td{padding:6px 10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+thead th{color:var(--muted);font-weight:600}
+tr.cur td{font-weight:600}
+details{font-size:12px;color:var(--muted)}
+details summary{cursor:pointer}
+.badge{display:inline-block;font-size:11px;padding:1px 6px;border-radius:999px;border:1px solid var(--line);color:var(--muted);margin-left:6px}
+.err{color:var(--bad)}
+@media (max-width:540px){h1{font-size:25px}}
+</style>
+</head>
+<body>
+<div class="bx">
+  <nav><a href="index.html">Brechas cambiarias</a><a href="granos.html" aria-current="page">Granos y pases</a></nav>
+  <header>
+    <h1>Granos en dólares A3500 y pases de futuros</h1>
+    <p class="lede" id="lede">Cargando datos…</p>
+  </header>
+
+  <section class="kpis" id="kpis"></section>
+
+  <section class="panel" id="precios">
+    <h2>Precio disponible Rosario en USD/t (al A3500)</h2>
+    <div class="ctrls">
+      <div class="seg" role="group" aria-label="Nivel de detalle" id="gran">
+        <button type="button" data-g="d" aria-pressed="true">Diario</button>
+        <button type="button" data-g="m" aria-pressed="false">Mensual</button>
+        <button type="button" data-g="a" aria-pressed="false">Anual</button>
+      </div>
+      <select id="periodo" aria-label="Período">
+        <option value="all">Todo (desde 2020)</option>
+        <option value="3y">Últimos 3 años</option>
+        <option value="1y">Último año</option>
+        <option value="6m">Últimos 6 meses</option>
+        <option value="ytd">Año en curso</option>
+      </select>
+    </div>
+    <div class="legend" id="leyenda"></div>
+    <p class="cap">Precio disponible en pesos de la plaza Rosario (A3) dividido por el A3500 del mismo día. Tocá el gráfico para ver USD, pesos y tipo de cambio.</p>
+    <div class="chart" id="g-precios"></div>
+  </section>
+
+  <section class="panel" id="curva">
+    <h2>Curva de futuros y pases actuales</h2>
+    <div class="ctrls">
+      <div class="seg" role="group" aria-label="Grano" id="grano-curva"></div>
+      <span class="cap" id="curva-fecha"></span>
+    </div>
+    <div class="two">
+      <div class="chart" id="g-curva" style="min-height:280px"></div>
+      <div class="tw"><table>
+        <thead><tr><th>Posición</th><th>Ajuste USD/t</th><th>Pase vs anterior</th><th>%</th><th>vs disponible</th><th>Int. abierto</th></tr></thead>
+        <tbody id="t-curva"></tbody>
+      </table></div>
+    </div>
+    <p class="cap">Pase = precio de la posición − precio de la posición anterior (USD/t). Positivo: el mercado paga por esperar (carry). Negativo: invertido, paga más por lo inmediato. Solo posiciones con interés abierto.</p>
+  </section>
+
+  <section class="panel" id="pases">
+    <h2>Pases históricos <span class="badge">A3 desde 2020</span></h2>
+    <div class="ctrls">
+      <div class="seg" role="group" aria-label="Grano" id="grano-pase"></div>
+      <label class="l">De <select id="p1"></select></label>
+      <label class="l">a <select id="p2"></select></label>
+    </div>
+    <p class="cap">Cada línea es un año: muestra cómo fue el pase entre las dos posiciones a medida que se acercaba el vencimiento de la primera. La línea resaltada es el par vigente.</p>
+    <div class="chart" id="g-pases"></div>
+    <div class="tw"><table>
+      <thead><tr><th>Par</th><th>Pase a 120 días</th><th>a 60 días</th><th>a 30 días</th><th>Al vencimiento</th><th>Mín.</th><th>Máx.</th></tr></thead>
+      <tbody id="t-pases"></tbody>
+    </table></div>
+  </section>
+
+  <details>
+    <summary>Fuentes y advertencias</summary>
+    <ul>
+      <li>Precios disponibles y futuros: API pública del Centro de Estadísticas de Mercado de A3 Mercados (ex Matba Rofex), precios de ajuste. La serie disponible arranca en 2020; la de girasol en pesos, en marzo de 2025.</li>
+      <li>Precio en USD = precio disponible en pesos ÷ A3500 del BCRA del mismo día.</li>
+      <li>Girasol casi no tiene futuros operados en A3, por eso no hay pases históricos.</li>
+      <li>El vencimiento de una posición vencida es su último día con precio; para las vigentes se estima el último día del mes.</li>
+    </ul>
+  </details>
+</div>
+
+<script>
+const nl = d3.formatLocale({decimal: ',', thousands: '.', grouping: [3], currency: ['$', '']});
+const tl = d3.timeFormatLocale({dateTime: '%x %X', date: '%d/%m/%Y', time: '%H:%M:%S', periods: ['AM', 'PM'],
+  days: ['domingo','lunes','martes','miércoles','jueves','viernes','sábado'], shortDays: ['dom','lun','mar','mié','jue','vie','sáb'],
+  months: ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'],
+  shortMonths: ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic']});
+const f1 = nl.format(',.1f'), f0 = nl.format(',.0f'), fs1 = nl.format('+,.1f');
+const usd = (v) => v == null || Number.isNaN(v) ? '—' : 'US$ ' + f1(v);
+const pes = (v) => v == null ? '—' : '$ ' + f0(v);
+const sgn = (v, suf = '') => v == null || Number.isNaN(v) ? '—' : fs1(v) + suf;
+const parseDay = (s) => new Date(s + 'T00:00:00Z');
+const dia = (s) => s ? tl.utcFormat('%d/%m/%Y')(parseDay(s)) : '—';
+const G = [{k: 'soja', n: 'Soja', c: 'var(--soja)'}, {k: 'maiz', n: 'Maíz', c: 'var(--maiz)'}, {k: 'trigo', n: 'Trigo', c: 'var(--trigo)'}, {k: 'girasol', n: 'Girasol', c: 'var(--girasol)'}];
+const MES = ['ENE','FEB','MAR','ABR','MAY','JUN','JUL','AGO','SEP','OCT','NOV','DIC'];
+const MESN = {ENE: 'enero', FEB: 'febrero', MAR: 'marzo', ABR: 'abril', MAY: 'mayo', JUN: 'junio', JUL: 'julio', AGO: 'agosto', SEP: 'septiembre', OCT: 'octubre', NOV: 'noviembre', DIC: 'diciembre'};
+const DEF_PASE = {soja: ['MAY', 'JUL'], maiz: ['ABR', 'JUL'], trigo: ['DIC', 'ENE'], girasol: ['FEB', 'MAR']};
+const S = {gran: 'd', rango: 'all', hide: {}, gCurva: 'soja', gPase: 'soja', p1: 'MAY', p2: 'JUL'};
+
+const posKey = (p) => { const m = MES.indexOf(p.slice(0, 3)); const y = 2000 + +p.slice(3); return y * 12 + m; };
+const posEnd = (p) => { const m = MES.indexOf(p.slice(0, 3)); const y = 2000 + +p.slice(3); return new Date(Date.UTC(y, m + 1, 0)); };
+const posLab = (p) => p.slice(0, 3).charAt(0) + p.slice(1, 3).toLowerCase() + ' ' + p.slice(3);
+
+function el(tag, cls, txt) { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+
+function lineChart(host, {series, xType = 'time', xLabel, yFmt, height, tipFn, highlight}) {
+  host.replaceChildren();
+  const W = Math.max(280, host.clientWidth), H = height || (W < 500 ? 300 : 360);
+  const m = {t: 12, r: 16, b: 30, l: 40};
+  const all = series.flatMap((s) => s.pts.filter((p) => p.y != null));
+  if (!all.length) { host.append(el('p', 'cap', 'No hay datos para esta selección.')); return; }
+  let [lo, hi] = d3.extent(all, (p) => p.y); if (lo === hi) { lo -= 1; hi += 1; }
+  const y = d3.scaleLinear().domain([Math.min(lo, xType === 'num' ? Math.min(0, lo) : lo), hi]).nice().range([H - m.b, m.t]);
+  const svg = d3.select(host).append('svg').attr('height', H).attr('viewBox', `0 0 ${W} ${H}`).attr('role', 'img').attr('aria-label', host.dataset.label || 'Gráfico');
+  const ya = svg.append('g'); ya.call(d3.axisLeft(y).ticks(6).tickFormat(yFmt).tickSize(0));
+  let wl = 0; ya.selectAll('text').each(function () { wl = Math.max(wl, this.getComputedTextLength()); });
+  m.l = Math.ceil(wl) + 12; ya.attr('transform', `translate(${m.l},0)`); ya.select('.domain').remove();
+  ya.selectAll('.tick line').attr('x2', W - m.l - m.r); ya.selectAll('text').attr('x', -8);
+  const xd = d3.extent(all, (p) => p.x);
+  const x = (xType === 'time' ? d3.scaleUtc() : d3.scaleLinear()).domain(xType === 'num' ? [xd[1], xd[0]] : xd).range([m.l, W - m.r]);
+  const nt = Math.max(2, Math.floor((W - m.l - m.r) / 80));
+  const xa = svg.append('g').attr('transform', `translate(0,${H - m.b})`);
+  if (xType === 'time') { const span = (xd[1] - xd[0]) / (365 * 864e5); xa.call(d3.axisBottom(x).ticks(nt).tickFormat(span > 2.5 ? tl.utcFormat('%Y') : tl.utcFormat('%b %y')).tickSizeOuter(0)); }
+  else xa.call(d3.axisBottom(x).ticks(nt).tickFormat((v) => f0(v)).tickSizeOuter(0));
+  if (xLabel) svg.append('text').attr('x', W - m.r).attr('y', H - 2).attr('text-anchor', 'end').style('fill', 'var(--muted)').style('font-size', '11px').text(xLabel);
+  if (y.domain()[0] < 0 && y.domain()[1] > 0) svg.append('line').attr('x1', m.l).attr('x2', W - m.r).attr('y1', y(0)).attr('y2', y(0)).style('stroke', 'var(--ref)').style('stroke-dasharray', '3 3');
+  for (const s of series) {
+    svg.append('path').datum(s.pts).attr('d', d3.line().defined((p) => p.y != null).x((p) => x(p.x)).y((p) => y(p.y)))
+      .style('fill', 'none').style('stroke', s.c).style('stroke-width', s.w || 1.6).style('opacity', s.o ?? 1);
+    if (s.dots) svg.append('g').selectAll('circle').data(s.pts.filter((p) => p.y != null)).join('circle').attr('cx', (p) => x(p.x)).attr('cy', (p) => y(p.y)).attr('r', 3.5).style('fill', s.c);
+    if (s.label) { const lp = [...s.pts].reverse().find((p) => p.y != null); if (lp) svg.append('text').attr('x', x(lp.x) + 4).attr('y', y(lp.y)).attr('dy', '0.35em').style('fill', s.c).style('font-size', '11px').style('font-weight', s.w > 2 ? 700 : 400).text(s.label); }
+  }
+  if (!tipFn) return;
+  const rule = svg.append('line').attr('y1', m.t).attr('y2', H - m.b).style('stroke', 'var(--ref)').style('opacity', 0);
+  const tip = el('div', 'tip'); tip.hidden = true; host.append(tip);
+  const xs = [...new Set(all.map((p) => +p.x))].sort((a, b) => a - b);
+  const show = (ev) => {
+    const [mx] = d3.pointer(ev, svg.node()); const xv = +x.invert(mx);
+    const xn = xs[Math.min(xs.length - 1, Math.max(0, d3.bisectCenter(xs, xv)))];
+    const px = x(xType === 'time' ? new Date(xn) : xn);
+    rule.attr('x1', px).attr('x2', px).style('opacity', 1);
+    tip.replaceChildren(...tipFn(xn)); tip.hidden = false;
+    const sc = svg.node().getBoundingClientRect().width / W; const tw = tip.offsetWidth;
+    let left = px * sc + 14; if (left + tw > host.clientWidth) left = px * sc - tw - 14;
+    tip.style.left = Math.max(0, left) + 'px'; tip.style.top = (m.t * sc) + 'px';
+  };
+  svg.append('rect').attr('class', 'ov').attr('x', m.l).attr('y', m.t).attr('width', W - m.l - m.r).attr('height', H - m.t - m.b).style('fill', 'transparent')
+    .on('pointermove', show).on('pointerdown', show).on('pointerleave', () => { tip.hidden = true; rule.style('opacity', 0); });
+}
+const row = (label, value, color) => { const r = el('div', 'r'); const a = el('span'); if (color) { const s = el('span', 'sw'); s.style.background = color; a.append(s); } a.append(document.createTextNode(label)); r.append(a, el('span', null, value)); return r; };
+
+let D = {};
+function prepare(disp, fut) {
+  const byG = {};
+  for (const g of G) byG[g.k] = [];
+  for (const r of disp) if (r.usd) byG[r.grano].push({f: r.fecha, usd: +r.usd, pes: +r.pesos, tc: +r.a3500});
+  const futs = fut.filter((r) => !r.posicion.startsWith('DIS')).map((r) => ({f: r.fecha, g: r.grano, pos: r.posicion, aj: +r.ajuste, oi: +r.interes_abierto}));
+  const lastF = d3.max(futs, (r) => r.f);
+  D = {byG, futs, lastF};
+}
+
+function renderKpis() {
+  const host = document.getElementById('kpis'); host.replaceChildren();
+  const parts = [];
+  for (const g of G) {
+    const a = D.byG[g.k]; if (!a.length) continue;
+    const last = a[a.length - 1];
+    const t = parseDay(last.f); t.setUTCDate(t.getUTCDate() - 30); const lim = t.toISOString().slice(0, 10);
+    let prev = a[0]; for (const r of a) { if (r.f <= lim) prev = r; else break; }
+    const ch = (last.usd / prev.usd - 1) * 100;
+    const mx = a.reduce((b, r) => r.usd > b.usd ? r : b), mn = a.reduce((b, r) => r.usd < b.usd ? r : b);
+    const c = el('article', 'card');
+    const h = el('h2'); const sw = el('span', 'sw'); sw.style.background = g.c; h.append(sw, document.createTextNode(g.n)); c.append(h);
+    const big = el('div', 'big', usd(last.usd)); c.append(big);
+    c.append(el('p', 'sub', `${pes(last.pes)}/t · A3500 ${nl.format(',.2f')(last.tc)} · ${dia(last.f)}`));
+    const p1 = el('p', 'sub'); p1.append('vs. hace 1 mes: '); const b = el('b', ch >= 0 ? 'up' : 'down', sgn(ch, '%')); p1.append(b); c.append(p1);
+    c.append(el('p', 'sub', `Máx. desde ${a[0].f.slice(0, 4)}: ${usd(mx.usd)} (${dia(mx.f)}) · Mín.: ${usd(mn.usd)} (${dia(mn.f)})`));
+    host.append(c);
+    parts.push(`${g.n.toLowerCase()} ${usd(last.usd)}`);
+  }
+  const ld = document.getElementById('lede'); ld.replaceChildren();
+  const lf = D.byG.soja[D.byG.soja.length - 1].f;
+  ld.append('Disponible Rosario al ', Object.assign(el('b'), {textContent: dia(lf)}), ' convertido al A3500: ');
+  parts.forEach((p, i) => { ld.append(Object.assign(el('b'), {textContent: p})); ld.append(i < parts.length - 1 ? ', ' : '.'); });
+}
+
+function aggr(a, key) {
+  const m = new Map();
+  for (const r of a) { const k = key(r.f); if (!m.has(k)) m.set(k, []); m.get(k).push(r); }
+  return [...m.entries()].map(([k, rs]) => ({k, usd: d3.mean(rs, (r) => r.usd), pes: d3.mean(rs, (r) => r.pes), tc: d3.mean(rs, (r) => r.tc)}));
+}
+function drawPrecios() {
+  const host = document.getElementById('g-precios'); host.dataset.label = 'Precio disponible de granos en USD por tonelada';
+  const g = S.gran; const series = []; const look = {};
+  let lastT = null;
+  for (const gr of G) {
+    if (S.hide[gr.k]) continue;
+    let pts;
+    if (g === 'd') pts = D.byG[gr.k].map((r) => ({x: parseDay(r.f), y: r.usd, r}));
+    else if (g === 'm') pts = aggr(D.byG[gr.k], (f) => f.slice(0, 7)).map((r) => ({x: parseDay(r.k + '-01'), y: r.usd, r}));
+    else pts = aggr(D.byG[gr.k], (f) => f.slice(0, 4)).map((r) => ({x: parseDay(r.k + '-07-01'), y: r.usd, r}));
+    for (const p of pts) { if (!lastT || p.x > lastT) lastT = p.x; }
+    series.push({...gr, pts, w: g === 'd' ? 1.4 : 2, dots: g !== 'd' && pts.length < 40});
+  }
+  if (lastT) {
+    const back = (y, mo = 0) => { const d = new Date(lastT); d.setUTCFullYear(d.getUTCFullYear() - y); d.setUTCMonth(d.getUTCMonth() - mo); return d; };
+    const st = {'3y': back(3), '1y': back(1), '6m': back(0, 6), ytd: new Date(Date.UTC(lastT.getUTCFullYear(), 0, 1))}[S.rango];
+    if (st) for (const s of series) s.pts = s.pts.filter((p) => p.x >= st);
+  }
+  for (const s of series) for (const p of s.pts) { (look[+p.x] ||= {})[s.k] = p.r; }
+  lineChart(host, {series, yFmt: (v) => 'US$ ' + f0(v), tipFn: (xn) => {
+    const o = look[xn] || {}; const d = new Date(xn);
+    const lab = g === 'd' ? tl.utcFormat('%d/%m/%Y')(d) : g === 'm' ? tl.utcFormat('%B %Y')(d) : 'Año ' + d.getUTCFullYear();
+    const out = [el('div', 't', lab)];
+    for (const s of series) if (o[s.k]) out.push(row(s.n, usd(o[s.k].usd), s.c));
+    out.push(el('div', 'h', g === 'd' ? 'En pesos ($/t)' : 'En pesos (promedio)'));
+    for (const s of series) if (o[s.k]) out.push(row(s.n, pes(o[s.k].pes)));
+    const any = Object.values(o)[0]; if (any) out.push(row('A3500', nl.format(',.2f')(any.tc)));
+    return out;
+  }});
+}
+
+function segButtons(id, key, onChange, filter) {
+  const host = document.getElementById(id); host.replaceChildren();
+  for (const g of G.filter(filter || (() => true))) {
+    const b = el('button', null, g.n); b.type = 'button'; b.setAttribute('aria-pressed', String(S[key] === g.k));
+    b.addEventListener('click', () => { S[key] = g.k; host.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); onChange(); });
+    host.append(b);
+  }
+}
+
+function drawCurva() {
+  const g = S.gCurva;
+  const rows = D.futs.filter((r) => r.g === g && r.f === D.lastF && r.oi > 0).sort((a, b) => posKey(a.pos) - posKey(b.pos));
+  const disp = D.byG[g][D.byG[g].length - 1];
+  document.getElementById('curva-fecha').textContent = `Ajustes del ${dia(D.lastF)} · disponible ${usd(disp?.usd)}`;
+  const tb = document.getElementById('t-curva'); tb.replaceChildren();
+  rows.forEach((r, i) => {
+    const prev = i > 0 ? rows[i - 1] : null;
+    const tr = el('tr');
+    const pase = prev ? r.aj - prev.aj : null;
+    tr.append(el('td', null, posLab(r.pos)), el('td', null, f1(r.aj)),
+      el('td', pase == null ? '' : pase >= 0 ? 'up' : 'down', prev ? sgn(pase) : '—'),
+      el('td', null, prev ? sgn((r.aj / prev.aj - 1) * 100, '%') : '—'),
+      el('td', null, disp ? sgn(r.aj - disp.usd) : '—'), el('td', null, f0(r.oi)));
+    tb.append(tr);
+  });
+  if (!rows.length) { const tr = el('tr'); const td = el('td', 'cap', 'Sin posiciones con interés abierto.'); td.colSpan = 6; tr.append(td); tb.append(tr); }
+  const host = document.getElementById('g-curva'); host.dataset.label = 'Curva de futuros';
+  const col = G.find((x) => x.k === g).c;
+  const pts = rows.map((r, i) => ({x: posEnd(r.pos), y: r.aj, r}));
+  const series = [{k: 'f', n: 'Futuros', c: col, pts, w: 2, dots: true}];
+  if (disp) series.push({k: 'd', n: 'Disponible', c: 'var(--muted)', pts: [{x: parseDay(D.lastF), y: disp.usd}], dots: true});
+  const look = Object.fromEntries(pts.map((p) => [+p.x, p.r]));
+  lineChart(host, {series, height: 280, yFmt: (v) => 'US$ ' + f0(v), tipFn: (xn) => {
+    const r = look[xn]; if (!r) return [el('div', 't', 'Disponible'), row('Precio', usd(disp.usd))];
+    return [el('div', 't', posLab(r.pos)), row('Ajuste', usd(r.aj)), row('Interés abierto', f0(r.oi))];
+  }});
+}
+
+function paseData(g, m1, m2) {
+  const byPos = d3.group(D.futs.filter((r) => r.g === g), (r) => r.pos);
+  const lastDate = new Map([...byPos].map(([p, rs]) => [p, d3.max(rs, (r) => r.f)]));
+  const pairs = [];
+  for (const [p1, rs1] of byPos) {
+    if (!p1.startsWith(m1)) continue;
+    const y1 = +p1.slice(3); const y2 = MES.indexOf(m2) > MES.indexOf(m1) ? y1 : y1 + 1;
+    const p2 = m2 + String(y2).padStart(2, '0');
+    const rs2 = byPos.get(p2); if (!rs2) continue;
+    const m2map = new Map(rs2.map((r) => [r.f, r.aj]));
+    const expired = lastDate.get(p1) < D.lastF;
+    const end = expired ? parseDay(lastDate.get(p1)) : posEnd(p1);
+    const pts = rs1.filter((r) => m2map.has(r.f)).map((r) => ({f: r.f, dte: Math.round((end - parseDay(r.f)) / 864e5), y: Math.round((m2map.get(r.f) - r.aj) * 10) / 10, a1: r.aj, a2: m2map.get(r.f)}))
+      .filter((p) => p.dte <= 365 && p.dte >= 0).sort((a, b) => b.dte - a.dte);
+    if (pts.length > 5) pairs.push({p1, p2, expired, pts});
+  }
+  return pairs.sort((a, b) => posKey(a.p1) - posKey(b.p1));
+}
+function fillPairSelects() {
+  const g = S.gPase;
+  const months = [...new Set(D.futs.filter((r) => r.g === g).map((r) => r.pos.slice(0, 3)))].sort((a, b) => MES.indexOf(a) - MES.indexOf(b));
+  const [d1, d2] = DEF_PASE[g];
+  S.p1 = months.includes(d1) ? d1 : months[0]; S.p2 = months.includes(d2) ? d2 : months[1] || months[0];
+  for (const [id, k] of [['p1', 'p1'], ['p2', 'p2']]) {
+    const s = document.getElementById(id); s.replaceChildren(...months.map((mm) => new Option(MESN[mm], mm))); s.value = S[k];
+  }
+}
+function drawPases() {
+  const g = S.gPase; const pairs = paseData(g, S.p1, S.p2);
+  const host = document.getElementById('g-pases'); host.dataset.label = 'Pases históricos por año';
+  const col = G.find((x) => x.k === g).c;
+  const cur = pairs.filter((p) => !p.expired).map((p) => p.p1);
+  const series = pairs.map((p) => ({k: p.p1, n: `${posLab(p.p1)} → ${posLab(p.p2)}`, c: p.expired ? 'var(--hist)' : col, w: p.expired ? 1.3 : 2.8, o: p.expired ? 0.9 : 1,
+    pts: p.pts.map((q) => ({x: q.dte, y: q.y, q})), label: "'" + p.p1.slice(3)}));
+  series.sort((a, b) => (cur.includes(a.k) ? 1 : 0) - (cur.includes(b.k) ? 1 : 0));
+  lineChart(host, {series, xType: 'num', xLabel: 'días al vencimiento de la 1ª posición', yFmt: (v) => f0(v), tipFn: (xn) => {
+    const out = [el('div', 't', `${xn} días al vencimiento`)];
+    for (const s of [...series].reverse()) { const p = s.pts.find((p) => p.x === xn); if (p) out.push(row(s.n + (cur.includes(s.k) ? ' (vigente)' : ''), sgn(p.y) + ' USD', s.c)); }
+    return out;
+  }});
+  const tb = document.getElementById('t-pases'); tb.replaceChildren();
+  const at = (p, d) => { const c = p.pts.reduce((b, q) => Math.abs(q.dte - d) < Math.abs(b.dte - d) ? q : b, p.pts[0]); return Math.abs(c.dte - d) <= 7 ? c.y : null; };
+  for (const p of [...pairs].reverse()) {
+    const tr = el('tr', p.expired ? '' : 'cur');
+    const lastP = p.pts[p.pts.length - 1];
+    tr.append(el('td', null, `${posLab(p.p1)} → ${posLab(p.p2)}${p.expired ? '' : ' (vigente)'}`), el('td', null, sgn(at(p, 120))), el('td', null, sgn(at(p, 60))), el('td', null, sgn(at(p, 30))),
+      el('td', null, p.expired ? sgn(lastP.y) : '—'), el('td', null, sgn(d3.min(p.pts, (q) => q.y))), el('td', null, sgn(d3.max(p.pts, (q) => q.y))));
+    tb.append(tr);
+  }
+  if (!pairs.length) { const tr = el('tr'); const td = el('td', 'cap', 'No hay datos para este par de posiciones.'); td.colSpan = 7; tr.append(td); tb.append(tr); }
+}
+
+function initControls() {
+  const lg = document.getElementById('leyenda');
+  for (const g of G) { const b = el('button'); b.type = 'button'; b.setAttribute('aria-pressed', 'true'); const s = el('span', 'sw'); s.style.background = g.c; b.append(s, g.n);
+    b.addEventListener('click', () => { const on = b.getAttribute('aria-pressed') !== 'false'; S.hide[g.k] = on; b.setAttribute('aria-pressed', String(!on)); drawPrecios(); }); lg.append(b); }
+  document.querySelectorAll('#gran button').forEach((b) => b.addEventListener('click', () => { S.gran = b.dataset.g; document.querySelectorAll('#gran button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); drawPrecios(); }));
+  document.getElementById('periodo').addEventListener('change', (e) => { S.rango = e.target.value; drawPrecios(); });
+  segButtons('grano-curva', 'gCurva', drawCurva);
+  segButtons('grano-pase', 'gPase', () => { fillPairSelects(); drawPases(); }, (g) => g.k !== 'girasol');
+  document.getElementById('p1').addEventListener('change', (e) => { S.p1 = e.target.value; drawPases(); });
+  document.getElementById('p2').addEventListener('change', (e) => { S.p2 = e.target.value; drawPases(); });
+}
+
+async function load() {
+  try {
+    const v = Date.now();
+    const [disp, fut] = await Promise.all([d3.csv('data/granos/disponible.csv?v=' + v), d3.csv('data/granos/futuros.csv?v=' + v)]);
+    prepare(disp, fut); initControls(); fillPairSelects();
+    renderKpis(); drawPrecios(); drawCurva(); drawPases();
+    let rt; new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(() => { drawPrecios(); drawCurva(); drawPases(); }, 150); }).observe(document.querySelector('.bx'));
+  } catch (e) {
+    const l = document.getElementById('lede'); l.textContent = 'No se pudieron cargar los datos.'; l.className = 'lede err'; console.error(e);
+  }
+}
+load();
+</script>
+</body>
+</html>
