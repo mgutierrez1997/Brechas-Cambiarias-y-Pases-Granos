@@ -20,7 +20,7 @@ import requests
 API = "https://apicem.matbarofex.com.ar/api/v2/closing-prices"
 BCRA = "https://api.bcra.gob.ar/estadisticas/v4.0/monetarias/5"
 OUT = Path(__file__).resolve().parent.parent / "data" / "granos"
-HEADERS = {"User-Agent": "Mozilla/5.0 (brechas-cambiarias; +https://github.com/mgutierrez1997/Brechas-Cambiarias)"}
+HEADERS = {"User-Agent": "Mozilla/5.0 (brechas-cambiarias; +https://github.com/mgutierrez1997/Brechas-Cambiarias-y-Pases-Granos)"}
 INICIO = dt.date(2020, 1, 1)
 
 # grano -> (producto disponible en pesos, prefijo símbolo disponible, producto futuros USD, prefijo símbolo futuros)

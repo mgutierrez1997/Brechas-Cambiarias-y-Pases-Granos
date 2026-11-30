@@ -6,7 +6,7 @@ Dashboard de las brechas entre los tipos de cambio de Argentina desde 2013:
 - **CCL / Spot**
 - **MEP / Spot**
 
-**Ver online:** https://mgutierrez1997.github.io/Brechas-Cambiarias/
+**Ver online:** https://mgutierrez1997.github.io/Brechas-Cambiarias-y-Pases-Granos/
 
 ## Qué muestra
 
