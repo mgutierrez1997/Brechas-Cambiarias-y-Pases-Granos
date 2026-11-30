@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brechas cambiarias: CCL, MEP y Spot</title>
+<meta name="description" content="Brechas cambiarias de Argentina (CCL/MEP, CCL/Spot y MEP/Spot) desde 2013, con vista diaria, mensual y anual e hitos clave.">
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+<style>
+:root{
+  --bg:#ffffff;--panel:#f7f7f5;--fg:#1d1d1b;--muted:#6b6b66;--line:#e3e2dc;
+  --c0:#3b6fd8;--c1:#e07a2e;--c2:#2a9d8f;--bad:#cf4b45;--ok:#2f9a5b;--ev:#8b8b84;
+  --grid:#ecebe6;--ref:#b9b8b1;--pop:#ffffff;--shadow:0 6px 24px rgba(0,0,0,.12);
+  --serif:Georgia,"Times New Roman",serif;--sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#191918;--panel:#222220;--fg:#ecebe6;--muted:#a3a29b;--line:#34332f;
+  --c0:#7aa2f7;--c1:#f0a05a;--c2:#4fc3b4;--bad:#ef7a73;--ok:#5cc98a;--ev:#9a9992;
+  --grid:#2c2b28;--ref:#5b5a55;--pop:#2a2a27;--shadow:0 6px 24px rgba(0,0,0,.5);
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:15px;line-height:1.45}
+.bx{max-width:1180px;margin:0 auto;padding:28px 20px 48px;display:flex;flex-direction:column;gap:22px}
+.bx-top{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start;justify-content:space-between}
+h1{font-family:var(--serif);font-weight:400;font-size:30px;margin:0}
+.lede{margin:6px 0 0;color:var(--muted);max-width:70ch}
+.lede b{color:var(--fg);font-weight:600;font-variant-numeric:tabular-nums}
+.upd{display:flex;flex-direction:column;align-items:flex-end;gap:4px;max-width:300px;font-size:12px;color:var(--muted);text-align:right}
+.btn{font:inherit;font-size:14px;font-weight:600;padding:7px 16px;border-radius:8px;border:1px solid var(--line);background:var(--fg);color:var(--bg);cursor:pointer}
+.upd a{color:inherit}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
+.card,.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px;min-width:0}
+.card h2,.panel h2{margin:0;font-size:16px;font-weight:600;display:flex;align-items:center;gap:8px}
+.def{margin:4px 0 0;font-size:12px;color:var(--muted)}
+.big{font-family:var(--serif);font-size:32px;font-variant-numeric:tabular-nums;margin:8px 0 6px}
+.sub{margin:0;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.sub b{color:var(--fg);font-weight:600}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;flex:none}
+.panel{display:flex;flex-direction:column;gap:12px}
+.cap{margin:0;font-size:12px;color:var(--muted)}
+.ctrls{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{font:inherit;font-size:13px;padding:6px 14px;background:transparent;color:var(--muted);border:0;border-right:1px solid var(--line);cursor:pointer}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed="true"]{background:var(--bg);color:var(--fg);font-weight:600}
+select{font:inherit;font-size:13px;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg)}
+.legend{display:flex;flex-wrap:wrap;gap:8px}
+.legend button{font:inherit;font-size:12px;display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--fg);cursor:pointer}
+.legend button[aria-pressed="false"]{opacity:.45}
+.hkey{display:flex;flex-wrap:wrap;gap:14px;align-items:center;font-size:12px;color:var(--muted)}
+.hkey span,.hkey label{display:inline-flex;align-items:center;gap:6px}
+.hkey label{color:var(--fg);cursor:pointer}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%}
+.suba{background:var(--bad)}.compresion{background:var(--ok)}.evento{background:var(--ev)}
+.chart{position:relative;min-height:380px;width:100%}
+.chart svg{display:block;width:100%;overflow:visible}
+.chart .tick text{fill:var(--muted);font-size:12px;font-family:var(--sans)}
+.chart .domain{stroke:var(--ref)}
+.chart .tick line{stroke:var(--grid)}
+.chart rect{touch-action:pan-y}
+.tip{position:absolute;pointer-events:none;background:var(--pop);border:1px solid var(--line);box-shadow:var(--shadow);border-radius:8px;padding:8px 10px;font-size:12px;min-width:160px;z-index:2;font-variant-numeric:tabular-nums}
+.tip.hito{max-width:290px}
+.tip .t{font-weight:600;margin-bottom:4px}
+.tip .ht{font-weight:600;font-size:14px;margin:2px 0 4px}
+.tip .hd{color:var(--muted);line-height:1.4;margin-bottom:4px}
+.tip .h{margin:6px 0 2px;padding-top:6px;border-top:1px solid var(--line);color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+.tip .r{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.tip .r span:first-child{display:inline-flex;align-items:center;gap:6px;color:var(--muted)}
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
+th,td{padding:6px 10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+thead th{color:var(--muted);font-weight:600}
+thead tr:first-child th{border-bottom:0;padding-bottom:0}
+.grp{border-left:1px solid var(--line)}
+.hitos{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+.hitos li{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;align-items:start;font-size:12px;padding:8px 0;border-top:1px solid var(--line)}
+.hitos .n{grid-row:span 3;width:22px;height:22px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:11px}
+.hitos .f{color:var(--muted)}
+.hitos strong{font-size:14px}
+.hitos .d{color:var(--muted);line-height:1.45}
+details{font-size:12px;color:var(--muted)}
+details summary{cursor:pointer}
+.err{color:var(--bad);font-size:13px}
+@media (max-width:540px){.upd{align-items:flex-start;text-align:left}h1{font-size:25px}}
+</style>
+</head>
+<body>
+<div class="bx">
+  <header class="bx-top">
+    <div>
+      <h1>Brechas cambiarias: CCL, MEP y Spot</h1>
+      <p class="lede" id="lede">Cargando datos…</p>
+    </div>
+    <div class="upd">
+      <button type="button" class="btn" id="recargar">Actualizar</button>
+      <span>Recarga los últimos datos publicados. Se actualizan solos cada día hábil a las 19 h; para forzarlo, corré el workflow <a id="link-actions" href="#" target="_blank" rel="noopener">“Actualizar datos”</a>.</span>
+    </div>
+  </header>
+
+  <section class="kpis">
+    <article class="card"><h2><span class="sw" style="background:var(--c0)"></span>Brecha CCL / MEP</h2>
+      <p class="def">Canje: cuánto más caro está el dólar cable que el MEP.</p>
+      <div class="big" data-k="ccl_mep">—</div>
+      <p class="sub">vs. hace 1 mes: <b data-v="ccl_mep">—</b></p>
+      <p class="sub">Máx. histórico: <b data-m="ccl_mep">—</b></p></article>
+    <article class="card"><h2><span class="sw" style="background:var(--c1)"></span>Brecha CCL / Spot</h2>
+      <p class="def">CCL contra el mayorista oficial (Com. A3500).</p>
+      <div class="big" data-k="ccl_spot">—</div>
+      <p class="sub">vs. hace 1 mes: <b data-v="ccl_spot">—</b></p>
+      <p class="sub">Máx. histórico: <b data-m="ccl_spot">—</b></p></article>
+    <article class="card"><h2><span class="sw" style="background:var(--c2)"></span>Brecha MEP / Spot</h2>
+      <p class="def">Dólar MEP contra el mayorista oficial (Com. A3500).</p>
+      <div class="big" data-k="mep_spot">—</div>
+      <p class="sub">vs. hace 1 mes: <b data-v="mep_spot">—</b></p>
+      <p class="sub">Máx. histórico: <b data-m="mep_spot">—</b></p></article>
+  </section>
+
+  <section class="panel" id="evolucion">
+    <h2>Evolución de las brechas</h2>
+    <div class="ctrls">
+      <div class="seg" role="group" aria-label="Nivel de detalle" id="gran">
+        <button type="button" data-g="d" aria-pressed="true">Diario</button>
+        <button type="button" data-g="m" aria-pressed="false">Mensual</button>
+        <button type="button" data-g="a" aria-pressed="false">Anual</button>
+      </div>
+      <select id="periodo" aria-label="Período">
+        <option value="all">Todo el histórico (desde 2013)</option>
+        <option value="mep">Desde mar-2020 (con MEP)</option>
+        <option value="5y">Últimos 5 años</option>
+        <option value="3y">Últimos 3 años</option>
+        <option value="1y">Último año</option>
+        <option value="6m">Últimos 6 meses</option>
+        <option value="ytd">Año en curso</option>
+      </select>
+    </div>
+    <div class="legend" id="leyenda">
+      <button type="button" data-s="ccl_mep" aria-pressed="true"><span class="sw" style="background:var(--c0)"></span>CCL / MEP</button>
+      <button type="button" data-s="ccl_spot" aria-pressed="true"><span class="sw" style="background:var(--c1)"></span>CCL / Spot</button>
+      <button type="button" data-s="mep_spot" aria-pressed="true"><span class="sw" style="background:var(--c2)"></span>MEP / Spot</button>
+    </div>
+    <p class="cap"><span id="cap">Brecha diaria al cierre, en %.</span> Tocá o pasá el mouse sobre el gráfico para ver las brechas y las cotizaciones de ese punto. Tocá una serie para ocultarla.</p>
+    <div class="hkey">
+      <label><input type="checkbox" id="ver-hitos" checked> Mostrar hitos</label>
+      <span><i class="dot suba"></i>Suba de brecha</span>
+      <span><i class="dot compresion"></i>Compresión</span>
+      <span><i class="dot evento"></i>Evento</span>
+    </div>
+    <div class="chart" id="grafico"></div>
+  </section>
+
+  <section class="panel" id="hitos">
+    <h2>Hitos que explican las brechas</h2>
+    <p class="cap">Los números coinciden con las marcas del gráfico.</p>
+    <ol class="hitos" id="lista-hitos"></ol>
+  </section>
+
+  <section class="panel" id="anual">
+    <h2>Resumen anual</h2>
+    <p class="cap">Promedio, mínimo y máximo de las brechas diarias de cada año, en %.</p>
+    <div class="tw"><table>
+      <thead>
+        <tr><th></th><th colspan="3" class="grp">CCL / MEP</th><th colspan="3" class="grp">CCL / Spot</th><th colspan="3" class="grp">MEP / Spot</th></tr>
+        <tr><th>Año</th><th class="grp">Prom.</th><th>Mín.</th><th>Máx.</th><th class="grp">Prom.</th><th>Mín.</th><th>Máx.</th><th class="grp">Prom.</th><th>Mín.</th><th>Máx.</th></tr>
+      </thead>
+      <tbody id="tabla"></tbody>
+    </table></div>
+  </section>
+
+  <details>
+    <summary>Definiciones, fuentes y advertencias</summary>
+    <ul>
+      <li>Brecha A / B = (A ÷ B − 1) × 100, con el valor de cierre de cada día hábil con A3500 publicado.</li>
+      <li>Spot = tipo de cambio mayorista de referencia Com. A3500 del BCRA (api.bcra.gob.ar). CCL y MEP = valor de referencia diario de Ámbito Financiero (ambito.com).</li>
+      <li>La serie de MEP de Ámbito arranca el 20/03/2020; antes solo hay brecha CCL / Spot.</li>
+      <li>Mensual y anual son promedios simples de las brechas diarias del período.</li>
+      <li>Algunos días puntuales tienen el CCL desfasado respecto del oficial (por ejemplo el 12/08/2019, post-PASO), lo que genera brechas negativas aisladas.</li>
+      <li>Los hitos son una selección de hechos públicos y normativa del BCRA; no son una lista exhaustiva.</li>
+    </ul>
+  </details>
+</div>
+
+<script>
+const REPO = 'mgutierrez1997/brechas-cambiarias';
+document.getElementById('link-actions').href = `https://github.com/${REPO}/actions/workflows/update.yml`;
+
+const nl = d3.formatLocale({decimal: ',', thousands: '.', grouping: [3], currency: ['$', '']});
+const tl = d3.timeFormatLocale({dateTime: '%x %X', date: '%d/%m/%Y', time: '%H:%M:%S', periods: ['AM', 'PM'],
+  days: ['domingo','lunes','martes','miércoles','jueves','viernes','sábado'], shortDays: ['dom','lun','mar','mié','jue','vie','sáb'],
+  months: ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'],
+  shortMonths: ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic']});
+const f2 = nl.format(',.2f'), fs = nl.format('+,.2f');
+const pct = (v) => (v === null || v === undefined || Number.isNaN(v)) ? '—' : f2(v) + '%';
+const pp = (v) => (v === null || v === undefined || Number.isNaN(v)) ? '—' : fs(v) + ' pp';
+const parseDay = (s) => new Date(s + 'T00:00:00Z');
+const dia = (s) => s ? tl.utcFormat('%d/%m/%Y')(parseDay(s)) : '—';
+const fmon = (v) => (v === null || v === undefined) ? '—' : '$ ' + nl.format(',.2f')(v);
+const KEYS = ['ccl_mep', 'ccl_spot', 'mep_spot'];
+const SERIES = [{k: 'ccl_mep', n: 'CCL / MEP', c: 'var(--c0)'}, {k: 'ccl_spot', n: 'CCL / Spot', c: 'var(--c1)'}, {k: 'mep_spot', n: 'MEP / Spot', c: 'var(--c2)'}];
+const HC = {suba: 'var(--bad)', compresion: 'var(--ok)', evento: 'var(--ev)'};
+const S = {gran: 'd', rango: 'all', hide: {}, hitos: true, D: null};
+
+function build(fx) {
+  const b = (a, d) => (Number.isFinite(a) && Number.isFinite(d) && d > 0) ? Math.round((a / d - 1) * 10000) / 100 : null;
+  const n = (v) => Number.isFinite(v) ? v : null;
+  const daily = fx.map((r) => { const c = parseFloat(r.ccl), m = parseFloat(r.mep), s = parseFloat(r.spot);
+    return {fecha: r.fecha, ccl_mep: b(c, m), ccl_spot: b(c, s), mep_spot: b(m, s), ccl: n(c), mep: n(m), spot: n(s)}; })
+    .sort((a, b2) => a.fecha < b2.fecha ? -1 : 1);
+  const agg = (keyFn) => {
+    const g = new Map();
+    for (const r of daily) { const k = keyFn(r.fecha); if (!g.has(k)) g.set(k, []); g.get(k).push(r); }
+    return [...g.entries()].map(([k, rows]) => {
+      const o = {k};
+      for (const f of [...KEYS, 'ccl', 'mep', 'spot']) {
+        const a = rows.map((r) => r[f]).filter((v) => v !== null);
+        o[f] = a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length * 100) / 100 : null;
+        if (KEYS.includes(f)) { o[f + '_min'] = a.length ? Math.min(...a) : null; o[f + '_max'] = a.length ? Math.max(...a) : null; }
+      }
+      return o;
+    });
+  };
+  const mes = agg((f) => f.slice(0, 7));
+  const anio = agg((f) => f.slice(0, 4));
+  const last = daily[daily.length - 1];
+  const t = parseDay(last.fecha); t.setUTCDate(t.getUTCDate() - 30);
+  const lim = t.toISOString().slice(0, 10);
+  let prev = daily[0]; for (const r of daily) { if (r.fecha <= lim) prev = r; else break; }
+  const ult = {fecha: last.fecha};
+  for (const k of KEYS) {
+    ult[k] = last[k];
+    ult['var_' + k] = (last[k] !== null && prev[k] !== null) ? Math.round((last[k] - prev[k]) * 100) / 100 : null;
+    let mx = null, fm = null; for (const r of daily) if (r[k] !== null && (mx === null || r[k] > mx)) { mx = r[k]; fm = r.fecha; }
+    ult['max_' + k] = mx; ult['fmax_' + k] = fm;
+  }
+  return {daily, mes, anio, ult};
+}
+
+function renderStatic(D, hitos) {
+  const u = D.ult;
+  const lede = document.getElementById('lede');
+  lede.replaceChildren();
+  const add = (txt, bold) => { const e = bold ? document.createElement('b') : document.createTextNode(txt); if (bold) e.textContent = txt; lede.append(e); };
+  add('Al cierre del '); add(dia(u.fecha), true); add(', el CCL cotiza '); add(pct(u.ccl_spot), true);
+  add(' sobre el mayorista, el MEP '); add(pct(u.mep_spot), true); add(' y el canje CCL/MEP está en '); add(pct(u.ccl_mep), true); add('.');
+  for (const k of KEYS) {
+    document.querySelector(`[data-k="${k}"]`).textContent = pct(u[k]);
+    document.querySelector(`[data-v="${k}"]`).textContent = pp(u['var_' + k]);
+    document.querySelector(`[data-m="${k}"]`).textContent = `${pct(u['max_' + k])} (${dia(u['fmax_' + k])})`;
+  }
+  const tb = document.getElementById('tabla'); tb.replaceChildren();
+  for (const r of [...D.anio].reverse()) {
+    const tr = document.createElement('tr');
+    const td0 = document.createElement('td'); td0.textContent = r.k; tr.append(td0);
+    for (const k of KEYS) for (const [i, f] of [k, k + '_min', k + '_max'].entries()) {
+      const td = document.createElement('td'); if (i === 0) td.className = 'grp'; td.textContent = pct(r[f]); tr.append(td);
+    }
+    tb.append(tr);
+  }
+  const ol = document.getElementById('lista-hitos'); ol.replaceChildren();
+  for (const h of hitos) {
+    const li = document.createElement('li');
+    const n = document.createElement('span'); n.className = 'n ' + h.tipo; n.textContent = h.id;
+    const f = document.createElement('span'); f.className = 'f'; f.textContent = dia(h.fecha);
+    const s = document.createElement('strong'); s.textContent = h.titulo;
+    const d = document.createElement('span'); d.className = 'd'; d.textContent = h.detalle;
+    li.append(n, f, s, d); ol.append(li);
+  }
+}
+
+function drawChart() {
+  const D = S.D; if (!D) return;
+  const el = document.getElementById('grafico');
+  el.replaceChildren();
+  const g = S.gran;
+  let pts = g === 'd'
+    ? D.daily.map((r) => ({t: parseDay(r.fecha), lab: dia(r.fecha), v: r, tc: r}))
+    : g === 'm'
+      ? D.mes.map((r) => { const t = parseDay(r.k + '-01'); return {t, lab: tl.utcFormat('%B %Y')(t), v: r, tc: r}; })
+      : D.anio.map((r) => ({t: parseDay(r.k + '-07-01'), lab: 'Año ' + r.k, v: r, tc: r}));
+  const lastT = pts[pts.length - 1].t;
+  const back = (y, mo) => { const d = new Date(lastT); if (g === 'a') d.setUTCMonth(11, 31); d.setUTCFullYear(d.getUTCFullYear() - y); d.setUTCMonth(d.getUTCMonth() - (mo || 0)); return d; };
+  const starts = {mep: parseDay('2020-03-01'), '5y': back(5), '3y': back(3), '1y': back(1), '6m': back(0, 6), ytd: new Date(Date.UTC(lastT.getUTCFullYear(), 0, 1))};
+  if (starts[S.rango]) pts = pts.filter((p) => p.t >= starts[S.rango]);
+  const vis = SERIES.filter((s) => !S.hide[s.k]);
+  if (!pts.length || !vis.length) { const p = document.createElement('p'); p.className = 'cap'; p.textContent = vis.length ? 'No hay datos para este período.' : 'Activá al menos una serie.'; el.append(p); return; }
+  const W = Math.max(280, el.clientWidth), H = W < 500 ? 320 : 400;
+  const showH = S.hitos && S.hitos_data.length > 0;
+  const m = {t: showH ? 46 : 12, r: 16, b: 28, l: 40};
+  let lo = 0, hi = 0;
+  for (const p of pts) for (const s of vis) { const v = p.v[s.k]; if (v !== null && v !== undefined) { lo = Math.min(lo, v); hi = Math.max(hi, v); } }
+  if (hi === lo) hi = lo + 1;
+  const y = d3.scaleLinear().domain([lo, hi]).nice().range([H - m.b, m.t]);
+  const svg = d3.select(el).append('svg').attr('height', H).attr('viewBox', `0 0 ${W} ${H}`).attr('role', 'img')
+    .attr('aria-label', 'Evolución de las brechas ' + vis.map((s) => s.n).join(', ') + ', en porcentaje');
+  const ya = svg.append('g');
+  ya.call(d3.axisLeft(y).ticks(H < 340 ? 5 : 6).tickFormat((v) => nl.format(',~f')(v) + '%').tickSize(0));
+  let wl = 0; ya.selectAll('text').each(function () { wl = Math.max(wl, this.getComputedTextLength()); });
+  m.l = Math.ceil(wl) + 12;
+  ya.attr('transform', `translate(${m.l},0)`); ya.select('.domain').remove();
+  ya.selectAll('.tick line').attr('x2', W - m.l - m.r); ya.selectAll('text').attr('x', -8);
+  const x0 = pts[0].t, x1 = pts[pts.length - 1].t;
+  const x = d3.scaleUtc().domain(+x0 === +x1 ? [new Date(+x0 - 864e5 * 180), new Date(+x1 + 864e5 * 180)] : [x0, x1]).range([m.l, W - m.r]);
+  const span = (x.domain()[1] - x.domain()[0]) / (365 * 864e5);
+  const nt = Math.max(2, Math.floor((W - m.l - m.r) / 80));
+  svg.append('g').attr('transform', `translate(0,${H - m.b})`)
+    .call(d3.axisBottom(x).ticks(g === 'a' ? Math.min(nt, pts.length) : nt).tickFormat(g === 'a' || span > 2.5 ? tl.utcFormat('%Y') : tl.utcFormat('%b %y')).tickSizeOuter(0));
+  if (lo < 0) svg.append('line').attr('x1', m.l).attr('x2', W - m.r).attr('y1', y(0)).attr('y2', y(0)).style('stroke', 'var(--ref)').style('stroke-dasharray', '3 3');
+  for (const s of vis) {
+    const line = d3.line().defined((p) => p.v[s.k] !== null && p.v[s.k] !== undefined).x((p) => x(p.t)).y((p) => y(p.v[s.k]));
+    svg.append('path').datum(pts).attr('d', line).style('fill', 'none').style('stroke', s.c).style('stroke-width', g === 'd' ? 1.4 : 2);
+    if (g !== 'd' && pts.length < 60) svg.append('g').selectAll('circle').data(pts.filter((p) => p.v[s.k] !== null)).join('circle')
+      .attr('cx', (p) => x(p.t)).attr('cy', (p) => y(p.v[s.k])).attr('r', 3).style('fill', s.c);
+  }
+  const rule = svg.append('line').attr('y1', m.t).attr('y2', H - m.b).style('stroke', 'var(--ref)').style('opacity', 0);
+  const dots = svg.append('g').style('opacity', 0);
+  const dotSel = dots.selectAll('circle').data(vis).join('circle').attr('r', 4).style('fill', (s) => s.c).style('stroke', 'var(--bg)').style('stroke-width', 1.5);
+  const tip = document.createElement('div'); tip.className = 'tip'; tip.hidden = true; el.append(tip);
+  const bis = d3.bisector((p) => p.t).center;
+  const scaleOf = () => svg.node().getBoundingClientRect().width / W;
+  const place = (px, top) => { tip.hidden = false; const sc = scaleOf(); const tw = tip.offsetWidth; let left = px * sc + 14; if (left + tw > el.clientWidth) left = px * sc - tw - 14; tip.style.left = Math.max(0, left) + 'px'; tip.style.top = (top * sc) + 'px'; };
+  const row = (label, value, color) => { const r = document.createElement('div'); r.className = 'r'; const a = document.createElement('span');
+    if (color) { const sw = document.createElement('span'); sw.className = 'sw'; sw.style.background = color; a.append(sw); }
+    a.append(document.createTextNode(label)); const b = document.createElement('span'); b.textContent = value; r.append(a, b); return r; };
+  const div = (cls, txt) => { const d = document.createElement('div'); d.className = cls; d.textContent = txt; return d; };
+  const show = (ev) => {
+    const [mx] = d3.pointer(ev, svg.node());
+    const p = pts[bis(pts, x.invert(mx))]; if (!p) return;
+    const px = x(p.t);
+    rule.attr('x1', px).attr('x2', px).style('opacity', 1); dots.style('opacity', 1);
+    dotSel.attr('cx', px).attr('cy', (s) => p.v[s.k] == null ? -99 : y(p.v[s.k])).style('display', (s) => p.v[s.k] == null ? 'none' : null);
+    tip.replaceChildren(); tip.classList.remove('hito');
+    tip.append(div('t', p.lab));
+    for (const s of vis) tip.append(row(s.n, pct(p.v[s.k]), s.c));
+    tip.append(div('h', g === 'd' ? 'Tipos de cambio (cierre)' : 'Tipos de cambio (promedio)'));
+    tip.append(row('CCL', fmon(p.tc.ccl)), row('MEP', fmon(p.tc.mep)), row('Spot (A3500)', fmon(p.tc.spot)));
+    place(px, m.t);
+  };
+  const hide = () => { tip.hidden = true; rule.style('opacity', 0); dots.style('opacity', 0); };
+  svg.append('rect').attr('x', m.l).attr('y', m.t).attr('width', W - m.l - m.r).attr('height', H - m.t - m.b).style('fill', 'transparent')
+    .on('pointermove', show).on('pointerdown', show).on('pointerleave', hide);
+
+  if (showH) {
+    const [d0, d1] = x.domain();
+    const hv = S.hitos_data.filter((h) => { const t = parseDay(h.fecha); return t >= d0 && t <= d1; });
+    const hg = svg.append('g');
+    let lastX = -1e9, rr = 0;
+    for (const h of hv) {
+      const hx = x(parseDay(h.fecha));
+      rr = (hx - lastX < 19) ? (rr + 1) % 2 : 0; lastX = hx;
+      const cy = 11 + rr * 18;
+      hg.append('line').attr('x1', hx).attr('x2', hx).attr('y1', cy + 8).attr('y2', H - m.b).style('stroke', HC[h.tipo]).style('stroke-dasharray', '2 3').style('opacity', .5).style('pointer-events', 'none');
+      const mk = hg.append('g').attr('transform', `translate(${hx},${cy})`).style('cursor', 'pointer').attr('tabindex', 0).attr('role', 'button').attr('aria-label', h.id + '. ' + h.titulo);
+      mk.append('circle').attr('r', 8).style('fill', HC[h.tipo]).style('stroke', 'var(--panel)').style('stroke-width', 1.5);
+      mk.append('text').text(h.id).attr('text-anchor', 'middle').attr('dy', '0.35em').style('fill', '#fff').style('font-size', '10px').style('font-weight', '700').style('pointer-events', 'none');
+      const open = (ev) => {
+        if (ev && ev.stopPropagation) ev.stopPropagation();
+        rule.style('opacity', 0); dots.style('opacity', 0);
+        tip.replaceChildren(); tip.classList.add('hito');
+        tip.append(div('t', h.id + ' · ' + dia(h.fecha)), div('ht', h.titulo), div('hd', h.detalle));
+        const p = pts[bis(pts, parseDay(h.fecha))];
+        if (p) { tip.append(div('h', 'Brechas · ' + p.lab)); for (const s of SERIES) if (p.v[s.k] != null) tip.append(row(s.n, pct(p.v[s.k]), s.c)); }
+        place(hx, cy + 12);
+      };
+      mk.on('pointerenter', open).on('pointerdown', open).on('focus', open).on('pointerleave', () => { tip.hidden = true; }).on('blur', () => { tip.hidden = true; });
+    }
+  }
+}
+
+document.querySelectorAll('#gran button').forEach((b) => b.addEventListener('click', () => {
+  S.gran = b.dataset.g;
+  document.querySelectorAll('#gran button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  document.getElementById('cap').textContent = {d: 'Brecha diaria al cierre, en %.', m: 'Promedio mensual de las brechas diarias, en %.', a: 'Promedio anual de las brechas diarias, en %.'}[S.gran];
+  drawChart();
+}));
+document.getElementById('periodo').addEventListener('change', (e) => { S.rango = e.target.value; drawChart(); });
+document.querySelectorAll('#leyenda button').forEach((b) => b.addEventListener('click', () => {
+  const on = b.getAttribute('aria-pressed') !== 'false'; S.hide[b.dataset.s] = on; b.setAttribute('aria-pressed', String(!on)); drawChart();
+}));
+document.getElementById('ver-hitos').addEventListener('change', (e) => { S.hitos = e.target.checked; drawChart(); });
+let rt; new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(drawChart, 120); }).observe(document.getElementById('grafico'));
+
+async function load() {
+  const v = Date.now();
+  try {
+    const [fx, hitos] = await Promise.all([d3.csv('data/fx.csv?v=' + v), d3.json('data/hitos.json?v=' + v)]);
+    S.D = build(fx); S.hitos_data = hitos;
+    renderStatic(S.D, hitos); drawChart();
+  } catch (e) {
+    document.getElementById('lede').textContent = 'No se pudieron cargar los datos.';
+    document.getElementById('lede').className = 'lede err';
+  }
+}
+document.getElementById('recargar').addEventListener('click', load);
+load();
+</script>
+</body>
+</html>

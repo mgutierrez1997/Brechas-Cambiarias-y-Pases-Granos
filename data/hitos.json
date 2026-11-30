@@ -1,0 +1,114 @@
+[
+ {
+  "id": "1",
+  "fecha": "2013-05-08",
+  "tipo": "suba",
+  "titulo": "Pico del primer cepo",
+  "detalle": "Con el cepo de 2011–2012 en pleno, el CCL llega a 83% sobre el oficial. El Gobierno anuncia el blanqueo con CEDIN y la brecha empieza a ceder."
+ },
+ {
+  "id": "2",
+  "fecha": "2014-01-23",
+  "tipo": "compresion",
+  "titulo": "Devaluación de enero 2014",
+  "detalle": "El BCRA deja de sostener el oficial, que salta cerca de 20% en dos días, y habilita la compra para ahorro: la brecha baja de 48% a 37%."
+ },
+ {
+  "id": "3",
+  "fecha": "2015-12-17",
+  "tipo": "compresion",
+  "titulo": "Fin del cepo",
+  "detalle": "El nuevo gobierno unifica el mercado: el oficial pasa de $9,8 a $13,4 y la brecha CCL/Spot cae de 48% a 4%."
+ },
+ {
+  "id": "4",
+  "fecha": "2019-08-12",
+  "tipo": "evento",
+  "titulo": "PASO 2019",
+  "detalle": "El resultado de las primarias dispara el oficial cerca de 25% en un día. Todavía sin cepo, no hay brecha (el valor negativo de ese día es un CCL desfasado)."
+ },
+ {
+  "id": "5",
+  "fecha": "2019-09-02",
+  "tipo": "suba",
+  "titulo": "Vuelve el cepo",
+  "detalle": "DNU 609/2019 y Com. A 6770: tope de US$10.000 mensuales para personas y control de cambios para empresas. Reaparece la brecha."
+ },
+ {
+  "id": "6",
+  "fecha": "2019-10-28",
+  "tipo": "suba",
+  "titulo": "Cepo de US$200",
+  "detalle": "Tras las elecciones generales el BCRA baja el cupo a US$200 por mes (Com. A 6815). La brecha CCL/Spot supera 35%."
+ },
+ {
+  "id": "7",
+  "fecha": "2020-09-16",
+  "tipo": "suba",
+  "titulo": "Cepo reforzado",
+  "detalle": "Percepción de 35% sobre el dólar ahorro, plazos mínimos (parking) para MEP/CCL y restricciones al pago de deuda de empresas (Com. A 7106)."
+ },
+ {
+  "id": "8",
+  "fecha": "2020-10-22",
+  "tipo": "suba",
+  "titulo": "Récord de 2020",
+  "detalle": "Con reservas en caída, la brecha CCL/Spot toca 132%, el máximo desde la salida del cepo de 2015."
+ },
+ {
+  "id": "9",
+  "fecha": "2022-07-04",
+  "tipo": "suba",
+  "titulo": "Renuncia de Guzmán",
+  "detalle": "La salida del ministro de Economía (2/7) desata una corrida sobre los dólares financieros: la brecha CCL/Spot salta a 123% y a fin de julio supera 150%."
+ },
+ {
+  "id": "10",
+  "fecha": "2023-08-14",
+  "tipo": "compresion",
+  "titulo": "PASO 2023 y salto a $350",
+  "detalle": "Tras las primarias el oficial sube 22% a $350 y queda fijo hasta después de las elecciones: la brecha baja de 109% a 87% en un día y vuelve a abrirse."
+ },
+ {
+  "id": "11",
+  "fecha": "2023-10-20",
+  "tipo": "suba",
+  "titulo": "Récord previo a las generales",
+  "detalle": "En la previa de las elecciones del 22/10, el CCL toca su máximo: 217% sobre un oficial congelado en $350."
+ },
+ {
+  "id": "12",
+  "fecha": "2023-12-13",
+  "tipo": "compresion",
+  "titulo": "Devaluación a $800 y dólar blend",
+  "detalle": "El nuevo gobierno lleva el oficial de $366 a $800, fija un crawling de 2% mensual y el blend 80/20: la brecha CCL/Spot cae de 182% a 26%."
+ },
+ {
+  "id": "13",
+  "fecha": "2025-04-14",
+  "tipo": "compresion",
+  "titulo": "Salida del cepo y bandas",
+  "detalle": "Fin del dólar blend y del cepo para personas; el oficial flota entre bandas de $1.000 y $1.400 con el nuevo acuerdo con el FMI. La brecha baja a casi 0%."
+ },
+ {
+  "id": "14",
+  "fecha": "2025-09-26",
+  "tipo": "suba",
+  "titulo": "Vuelve la restricción cruzada",
+  "detalle": "Com. A 8336: quien compra dólares oficiales no puede operar MEP o CCL por 90 días y viceversa. Se corta el arbitraje y la brecha CCL/Spot pasa de 4% a 13% en pocos días."
+ },
+ {
+  "id": "15",
+  "fecha": "2025-10-27",
+  "tipo": "compresion",
+  "titulo": "Elecciones legislativas 2025",
+  "detalle": "Tras el resultado del 26/10 baja la cobertura preelectoral: la brecha CCL/Spot pasa de 6% a 1%."
+ },
+ {
+  "id": "16",
+  "fecha": "2026-11-18",
+  "tipo": "suba",
+  "titulo": "CCL más de 10% sobre el mayorista",
+  "detalle": "Suba del riesgo país y la restricción cruzada vigente presionan el CCL, que supera $1.700: la brecha con el mayorista vuelve a máximos desde octubre de 2025."
+ }
+]
