@@ -114,11 +114,11 @@ details summary{cursor:pointer}
     <div class="two">
       <div class="chart" id="g-curva" style="min-height:280px"></div>
       <div class="tw"><table>
-        <thead><tr><th>Posición</th><th>Ajuste USD/t</th><th>Pase vs anterior</th><th>%</th><th>vs disponible</th><th>Int. abierto</th></tr></thead>
+        <thead><tr><th>Posición</th><th>Ajuste USD/t</th><th>Pase USD/t</th><th>% directo</th><th>TNA</th><th>vs disponible</th><th>Int. abierto</th></tr></thead>
         <tbody id="t-curva"></tbody>
       </table></div>
     </div>
-    <p class="cap">Pase = precio de la posición − precio de la posición anterior (USD/t). Positivo: el mercado paga por esperar (carry). Negativo: invertido, paga más por lo inmediato. Solo posiciones con interés abierto.</p>
+    <p class="cap">Pase contra la posición anterior: en USD/t (precio − precio anterior), en % directo (precio ÷ precio anterior − 1) y en TNA (% directo × 365 ÷ días entre vencimientos). Positivo: el mercado paga por esperar (carry). Negativo: invertido, paga más por lo inmediato. Solo posiciones con interés abierto.</p>
   </section>
 
   <section class="panel" id="pases">
@@ -127,8 +127,13 @@ details summary{cursor:pointer}
       <div class="seg" role="group" aria-label="Grano" id="grano-pase"></div>
       <label class="l">De <select id="p1"></select></label>
       <label class="l">a <select id="p2"></select></label>
+      <div class="seg" role="group" aria-label="Unidad del pase" id="unidad">
+        <button type="button" data-u="usd" aria-pressed="true">USD/t</button>
+        <button type="button" data-u="pct" aria-pressed="false">% directo</button>
+        <button type="button" data-u="tna" aria-pressed="false">TNA</button>
+      </div>
     </div>
-    <p class="cap">Cada línea es un año: muestra cómo fue el pase entre las dos posiciones a medida que se acercaba el vencimiento de la primera. La línea resaltada es el par vigente.</p>
+    <p class="cap">Cada línea es un año: muestra cómo fue el pase entre las dos posiciones a medida que se acercaba el vencimiento de la primera. La línea resaltada es el par vigente. <span id="unidad-def">USD/t: precio de la 2ª posición − precio de la 1ª.</span></p>
     <div class="chart" id="g-pases"></div>
     <div class="tw"><table>
       <thead><tr><th>Par</th><th>Pase a 120 días</th><th>a 60 días</th><th>a 30 días</th><th>Al vencimiento</th><th>Mín.</th><th>Máx.</th></tr></thead>
@@ -143,6 +148,7 @@ details summary{cursor:pointer}
       <li>Precio en USD = precio disponible en pesos ÷ A3500 del BCRA del mismo día.</li>
       <li>Girasol casi no tiene futuros operados en A3, por eso no hay pases históricos.</li>
       <li>El vencimiento de una posición vencida es su último día con precio; para las vigentes se estima el último día del mes.</li>
+      <li>TNA del pase = % directo × 365 ÷ días entre los vencimientos (último día del mes de cada posición). Es una tasa simple en dólares, comparable con una tasa de caución o plazo fijo en USD.</li>
     </ul>
   </details>
 </div>
@@ -163,7 +169,13 @@ const G = [{k: 'soja', n: 'Soja', c: 'var(--soja)'}, {k: 'maiz', n: 'Maíz', c: 
 const MES = ['ENE','FEB','MAR','ABR','MAY','JUN','JUL','AGO','SEP','OCT','NOV','DIC'];
 const MESN = {ENE: 'enero', FEB: 'febrero', MAR: 'marzo', ABR: 'abril', MAY: 'mayo', JUN: 'junio', JUL: 'julio', AGO: 'agosto', SEP: 'septiembre', OCT: 'octubre', NOV: 'noviembre', DIC: 'diciembre'};
 const DEF_PASE = {soja: ['MAY', 'JUL'], maiz: ['ABR', 'JUL'], trigo: ['DIC', 'ENE'], girasol: ['FEB', 'MAR']};
-const S = {gran: 'd', rango: 'all', hide: {}, gCurva: 'soja', gPase: 'soja', p1: 'MAY', p2: 'JUL'};
+const S = {gran: 'd', rango: 'all', hide: {}, gCurva: 'soja', gPase: 'soja', p1: 'MAY', p2: 'JUL', unit: 'usd'};
+const UNIT = {
+  usd: {v: (q) => q.y, f: (v) => sgn(v, ' USD'), ax: (v) => f0(v), def: 'USD/t: precio de la 2ª posición − precio de la 1ª.'},
+  pct: {v: (q) => q.pct, f: (v) => sgn(v, '%'), ax: (v) => nl.format(',~f')(v) + '%', def: '% directo: precio de la 2ª posición ÷ precio de la 1ª − 1.'},
+  tna: {v: (q) => q.tna, f: (v) => sgn(v, '%'), ax: (v) => nl.format(',~f')(v) + '%', def: 'TNA: % directo × 365 ÷ días entre los vencimientos de ambas posiciones.'}
+};
+const daysBetween = (p1, p2) => Math.round((posEnd(p2) - posEnd(p1)) / 864e5);
 
 const posKey = (p) => { const m = MES.indexOf(p.slice(0, 3)); const y = 2000 + +p.slice(3); return y * 12 + m; };
 const posEnd = (p) => { const m = MES.indexOf(p.slice(0, 3)); const y = 2000 + +p.slice(3); return new Date(Date.UTC(y, m + 1, 0)); };
@@ -307,13 +319,16 @@ function drawCurva() {
     const prev = i > 0 ? rows[i - 1] : null;
     const tr = el('tr');
     const pase = prev ? r.aj - prev.aj : null;
+    const pct = prev ? (r.aj / prev.aj - 1) * 100 : null;
+    const tna = prev ? pct * 365 / daysBetween(prev.pos, r.pos) : null;
     tr.append(el('td', null, posLab(r.pos)), el('td', null, f1(r.aj)),
       el('td', pase == null ? '' : pase >= 0 ? 'up' : 'down', prev ? sgn(pase) : '—'),
-      el('td', null, prev ? sgn((r.aj / prev.aj - 1) * 100, '%') : '—'),
+      el('td', null, prev ? sgn(pct, '%') : '—'),
+      el('td', null, prev ? sgn(tna, '%') : '—'),
       el('td', null, disp ? sgn(r.aj - disp.usd) : '—'), el('td', null, f0(r.oi)));
     tb.append(tr);
   });
-  if (!rows.length) { const tr = el('tr'); const td = el('td', 'cap', 'Sin posiciones con interés abierto.'); td.colSpan = 6; tr.append(td); tb.append(tr); }
+  if (!rows.length) { const tr = el('tr'); const td = el('td', 'cap', 'Sin posiciones con interés abierto.'); td.colSpan = 7; tr.append(td); tb.append(tr); }
   const host = document.getElementById('g-curva'); host.dataset.label = 'Curva de futuros';
   const col = G.find((x) => x.k === g).c;
   const pts = rows.map((r, i) => ({x: posEnd(r.pos), y: r.aj, r}));
@@ -336,9 +351,10 @@ function paseData(g, m1, m2) {
     const p2 = m2 + String(y2).padStart(2, '0');
     const rs2 = byPos.get(p2); if (!rs2) continue;
     const m2map = new Map(rs2.map((r) => [r.f, r.aj]));
+    const dBetween = daysBetween(p1, p2);
     const expired = lastDate.get(p1) < D.lastF;
     const end = expired ? parseDay(lastDate.get(p1)) : posEnd(p1);
-    const pts = rs1.filter((r) => m2map.has(r.f)).map((r) => ({f: r.f, dte: Math.round((end - parseDay(r.f)) / 864e5), y: Math.round((m2map.get(r.f) - r.aj) * 10) / 10, a1: r.aj, a2: m2map.get(r.f)}))
+    const pts = rs1.filter((r) => m2map.has(r.f)).map((r) => { const a2 = m2map.get(r.f); const pct = (a2 / r.aj - 1) * 100; return {f: r.f, dte: Math.round((end - parseDay(r.f)) / 864e5), y: Math.round((a2 - r.aj) * 10) / 10, pct, tna: pct * 365 / dBetween, a1: r.aj, a2}; })
       .filter((p) => p.dte <= 365 && p.dte >= 0).sort((a, b) => b.dte - a.dte);
     if (pts.length > 5) pairs.push({p1, p2, expired, pts});
   }
@@ -354,25 +370,27 @@ function fillPairSelects() {
   }
 }
 function drawPases() {
-  const g = S.gPase; const pairs = paseData(g, S.p1, S.p2);
+  const g = S.gPase; const pairs = paseData(g, S.p1, S.p2); const U = UNIT[S.unit];
+  document.getElementById('unidad-def').textContent = U.def;
   const host = document.getElementById('g-pases'); host.dataset.label = 'Pases históricos por año';
   const col = G.find((x) => x.k === g).c;
   const cur = pairs.filter((p) => !p.expired).map((p) => p.p1);
   const series = pairs.map((p) => ({k: p.p1, n: `${posLab(p.p1)} → ${posLab(p.p2)}`, c: p.expired ? 'var(--hist)' : col, w: p.expired ? 1.3 : 2.8, o: p.expired ? 0.9 : 1,
-    pts: p.pts.map((q) => ({x: q.dte, y: q.y, q})), label: "'" + p.p1.slice(3)}));
+    pts: p.pts.map((q) => ({x: q.dte, y: U.v(q), q})), label: "'" + p.p1.slice(3)}));
   series.sort((a, b) => (cur.includes(a.k) ? 1 : 0) - (cur.includes(b.k) ? 1 : 0));
-  lineChart(host, {series, xType: 'num', xLabel: 'días al vencimiento de la 1ª posición', yFmt: (v) => f0(v), tipFn: (xn) => {
+  lineChart(host, {series, xType: 'num', xLabel: 'días al vencimiento de la 1ª posición', yFmt: U.ax, tipFn: (xn) => {
     const out = [el('div', 't', `${xn} días al vencimiento`)];
-    for (const s of [...series].reverse()) { const p = s.pts.find((p) => p.x === xn); if (p) out.push(row(s.n + (cur.includes(s.k) ? ' (vigente)' : ''), sgn(p.y) + ' USD', s.c)); }
+    for (const s of [...series].reverse()) { const p = s.pts.find((p) => p.x === xn); if (p) out.push(row(s.n + (cur.includes(s.k) ? ' (vigente)' : ''), U.f(p.y), s.c)); }
     return out;
   }});
   const tb = document.getElementById('t-pases'); tb.replaceChildren();
-  const at = (p, d) => { const c = p.pts.reduce((b, q) => Math.abs(q.dte - d) < Math.abs(b.dte - d) ? q : b, p.pts[0]); return Math.abs(c.dte - d) <= 7 ? c.y : null; };
+  const at = (p, d) => { const c = p.pts.reduce((b, q) => Math.abs(q.dte - d) < Math.abs(b.dte - d) ? q : b, p.pts[0]); return Math.abs(c.dte - d) <= 7 ? U.v(c) : null; };
   for (const p of [...pairs].reverse()) {
     const tr = el('tr', p.expired ? '' : 'cur');
     const lastP = p.pts[p.pts.length - 1];
-    tr.append(el('td', null, `${posLab(p.p1)} → ${posLab(p.p2)}${p.expired ? '' : ' (vigente)'}`), el('td', null, sgn(at(p, 120))), el('td', null, sgn(at(p, 60))), el('td', null, sgn(at(p, 30))),
-      el('td', null, p.expired ? sgn(lastP.y) : '—'), el('td', null, sgn(d3.min(p.pts, (q) => q.y))), el('td', null, sgn(d3.max(p.pts, (q) => q.y))));
+    const hoy = p.expired ? null : U.v(lastP);
+    tr.append(el('td', null, `${posLab(p.p1)} → ${posLab(p.p2)}${p.expired ? '' : ' (vigente)'}`), el('td', null, U.f(at(p, 120))), el('td', null, U.f(at(p, 60))), el('td', null, U.f(at(p, 30))),
+      el('td', null, p.expired ? U.f(U.v(lastP)) : 'hoy ' + U.f(hoy)), el('td', null, U.f(d3.min(p.pts, U.v))), el('td', null, U.f(d3.max(p.pts, U.v))));
     tb.append(tr);
   }
   if (!pairs.length) { const tr = el('tr'); const td = el('td', 'cap', 'No hay datos para este par de posiciones.'); td.colSpan = 7; tr.append(td); tb.append(tr); }
@@ -388,6 +406,7 @@ function initControls() {
   segButtons('grano-pase', 'gPase', () => { fillPairSelects(); drawPases(); }, (g) => g.k !== 'girasol');
   document.getElementById('p1').addEventListener('change', (e) => { S.p1 = e.target.value; drawPases(); });
   document.getElementById('p2').addEventListener('change', (e) => { S.p2 = e.target.value; drawPases(); });
+  document.querySelectorAll('#unidad button').forEach((b) => b.addEventListener('click', () => { S.unit = b.dataset.u; document.querySelectorAll('#unidad button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); drawPases(); }));
 }
 
 async function load() {
