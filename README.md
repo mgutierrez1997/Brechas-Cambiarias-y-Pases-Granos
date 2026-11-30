@@ -16,28 +16,40 @@ Dashboard de las brechas entre los tipos de cambio de Argentina desde 2013:
 - **Hitos** numerados en el gráfico con los acontecimientos que explican las subas y compresiones de la brecha (cepos, devaluaciones, elecciones, cambios de régimen).
 - Resumen anual con promedio, mínimo y máximo.
 
+### Página "Granos y pases" (`granos.html`)
+
+- Precio disponible Rosario de **soja, maíz, trigo y girasol** en USD/t, convertido al **A3500** del mismo día, con vista diaria, mensual y anual.
+- **Curva de futuros actual** de A3 Mercados por grano, con el pase contra la posición anterior en **USD/t, % directo y TNA**, y contra el disponible.
+- **Pases históricos** entre dos posiciones (por ejemplo soja mayo → julio): una línea por año según los días al vencimiento, en USD/t, % directo o TNA, con tabla del pase a 120, 60 y 30 días y al vencimiento.
+
 ## Fuentes
 
 | Serie | Fuente |
 |---|---|
 | CCL y MEP | Valor de referencia diario de [Ámbito Financiero](https://www.ambito.com/contenidos/dolar.html) |
 | Spot | Tipo de cambio mayorista Com. A3500, [API de estadísticas del BCRA](https://api.bcra.gob.ar) (variable 5) |
+| Granos (disponible y futuros) | Precios de ajuste del [Centro de Estadísticas de Mercado de A3 Mercados](https://cem.matbarofex.com.ar) (desde 2020; girasol en pesos desde 03/2025) |
 
 Brecha A / B = (A ÷ B − 1) × 100, con el cierre de cada día hábil con A3500 publicado. La serie de MEP de Ámbito arranca el 20/03/2020.
+
+Granos en USD = precio disponible en pesos ÷ A3500. Pase: USD/t = posición 2 − posición 1; % directo = posición 2 ÷ posición 1 − 1; TNA = % directo × 365 ÷ días entre vencimientos (fin de mes de cada posición). En 2022–2023 la soja en USD muestra picos por los programas de "dólar soja": el precio en pesos se pagaba a un tipo de cambio especial.
 
 ## Estructura
 
 ```
-index.html              dashboard (HTML + d3, sin build)
+index.html              dashboard de brechas (HTML + d3, sin build)
+granos.html             granos en USD A3500, curva de futuros y pases
 data/fx.csv             fecha, ccl, mep, spot
 data/hitos.json         hitos del gráfico (id, fecha, tipo, titulo, detalle)
+data/granos/            disponible.csv (fecha, grano, pesos, a3500, usd) y futuros.csv (ajustes por posición)
 scripts/update.py       baja los últimos cierres y actualiza data/fx.csv
+scripts/granos.py       baja disponible y futuros de A3 desde 2020 y el A3500
 .github/workflows/      actualización automática diaria (GitHub Actions)
 ```
 
 ## Actualización
 
-El workflow **Actualizar datos** corre de lunes a viernes a las 19:10 (hora de Buenos Aires) y commitea los datos nuevos. También se puede correr a mano desde la pestaña *Actions → Actualizar datos → Run workflow*.
+El workflow **Actualizar datos** corre de lunes a viernes a las 19:10 (hora de Buenos Aires), actualiza brechas y granos, y commitea los datos nuevos. También se puede correr a mano desde la pestaña *Actions → Actualizar datos → Run workflow*.
 
 Para correrlo localmente:
 
@@ -45,6 +57,7 @@ Para correrlo localmente:
 pip install requests
 python scripts/update.py            # últimos 20 días
 python scripts/update.py --desde 2026-01-01
+python scripts/granos.py            # granos y futuros desde 2020
 ```
 
 Para agregar o editar hitos, modificá `data/hitos.json` (tipo: `suba`, `compresion` o `evento`).
