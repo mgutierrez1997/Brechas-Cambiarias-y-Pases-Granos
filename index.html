@@ -21,9 +21,15 @@
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:15px;line-height:1.45}
 .bx{max-width:1180px;margin:0 auto;padding:28px 20px 48px;display:flex;flex-direction:column;gap:22px}
-.nav{display:flex;gap:4px;font-size:14px;margin-bottom:-8px}
-.nav a{padding:6px 12px;border-radius:8px;color:var(--muted);text-decoration:none;border:1px solid transparent}
-.nav a[aria-current="page"]{color:var(--fg);border-color:var(--line);background:var(--panel);font-weight:600}
+.nav{display:flex;flex-wrap:wrap;gap:8px;font-size:14px}
+.nav a{--c:var(--muted);padding:7px 14px;border-radius:999px;text-decoration:none;font-weight:600;color:var(--c);border:1.5px solid var(--c);background:transparent;transition:background .15s,color .15s}
+.nav a.t-brechas{--c:#3b6fd8}.nav a.t-granos{--c:#3f8f3a}
+@media (prefers-color-scheme:dark){.nav a.t-brechas{--c:#7aa2f7}.nav a.t-granos{--c:#6cc463}}
+.nav a:hover{background:color-mix(in srgb,var(--c) 12%,transparent)}
+.nav a[aria-current="page"]{background:var(--c);color:#fff}
+@media (prefers-color-scheme:dark){.nav a[aria-current="page"]{color:#111}}
+h1.t-brechas{color:#3b6fd8}h1.t-granos{color:#3f8f3a}
+@media (prefers-color-scheme:dark){h1.t-brechas{color:#7aa2f7}h1.t-granos{color:#6cc463}}
 .bx-top{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start;justify-content:space-between}
 h1{font-family:var(--serif);font-weight:400;font-size:30px;margin:0}
 .lede{margin:6px 0 0;color:var(--muted);max-width:70ch}
@@ -90,10 +96,10 @@ details summary{cursor:pointer}
 </head>
 <body>
 <div class="bx">
-  <nav class="nav"><a href="index.html" aria-current="page">Brechas cambiarias</a><a href="granos.html">Granos y pases</a></nav>
+  <nav class="nav"><a class="t-brechas" href="index.html" aria-current="page">Brechas cambiarias</a><a class="t-granos" href="granos.html">Granos y pases</a></nav>
   <header class="bx-top">
     <div>
-      <h1>Brechas cambiarias: CCL, MEP y Spot</h1>
+      <h1 class="t-brechas">Brechas cambiarias: CCL, MEP y Spot</h1>
       <p class="lede" id="lede">Cargando datos…</p>
     </div>
     <div class="upd">
