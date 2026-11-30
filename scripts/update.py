@@ -17,7 +17,7 @@ DIAS_REVISION = 20
 CSV_PATH = Path(__file__).resolve().parent.parent / "data" / "fx.csv"
 AMBITO = "https://mercados.ambito.com//dolarrava/{serie}/historico-general/{desde}/{hasta}"
 BCRA = "https://api.bcra.gob.ar/estadisticas/v4.0/monetarias/5"
-HEADERS = {"User-Agent": "Mozilla/5.0 (brechas-cambiarias; +https://github.com/mgutierrez1997/brechas-cambiarias)"}
+HEADERS = {"User-Agent": "Mozilla/5.0 (brechas-cambiarias; +https://github.com/mgutierrez1997/Brechas-Cambiarias)"}
 
 
 def ambito(serie: str, desde: dt.date, hasta: dt.date) -> dict[str, float]:
