@@ -281,9 +281,61 @@ def fas():
     return filas
 
 
+def leer_csv(path):
+    if not path.exists():
+        return []
+    with path.open() as fh:
+        return list(csv.DictReader(fh))
+
+
+def novedades(arg_nuevo, mundo_nuevo):
+    """Compara con los datos anteriores del USDA y, si cambiaron, escribe un resumen para avisar."""
+    arg_viejo = {(r["anio"], r["grano"]): r for r in leer_csv(OUT / "psd.csv")}
+    mundo_viejo = {(r["anio"], r["grano"], r["pais"]): r for r in leer_csv(OUT / "mundo.csv")}
+    destino = OUT.parent.parent / "novedades_usda.md"
+    if not arg_viejo or not mundo_viejo:
+        return
+    mt = lambda v: f"{int(v) / 1e6:,.1f}".replace(",", "X").replace(".", ",").replace("X", ".") if v not in (None, "") else "—"
+    lineas = []
+    ult = max(r["anio"] for r in arg_nuevo)
+    campanas = sorted({r["anio"] for r in arg_nuevo if r["anio"] >= ult - 1})
+    nombres = {"soja": "Soja", "maiz": "Maíz", "trigo": "Trigo", "girasol": "Girasol"}
+    for anio in campanas:
+        camp = f"{anio}/{str(anio + 1)[-2:]}"
+        for r in arg_nuevo:
+            if r["anio"] != anio:
+                continue
+            v = arg_viejo.get((str(anio), r["grano"]))
+            for k, etiqueta in (("produccion_t", "producción"), ("exportacion_t", "exportación")):
+                nuevo, viejo = r.get(k), (v or {}).get(k)
+                if v and nuevo is not None and viejo not in (None, "") and int(viejo) != int(nuevo):
+                    lineas.append(f"- Argentina · {nombres[r['grano']]} {camp}: {etiqueta} {mt(viejo)} → **{mt(nuevo)} Mt**")
+        for r in mundo_nuevo:
+            if r["anio"] != anio or r["pais"] != "Mundo":
+                continue
+            v = mundo_viejo.get((str(anio), r["grano"], "Mundo"))
+            if not v:
+                continue
+            cambios = [k for k in ("produccion_t", "consumo_t", "stock_final_t") if v.get(k) not in (None, "") and r.get(k) is not None and int(v[k]) != int(r[k])]
+            if cambios:
+                su_v = f'{int(v["stock_final_t"]) / int(v["consumo_t"]) * 100:.1f}'.replace(".", ",")
+                su_n = f'{r["stock_final_t"] / r["consumo_t"] * 100:.1f}'.replace(".", ",")
+                lineas.append(f"- Mundo · {nombres[r['grano']]} {camp}: producción {mt(v['produccion_t'])} → **{mt(r['produccion_t'])} Mt**, "
+                              f"consumo {mt(v['consumo_t'])} → **{mt(r['consumo_t'])} Mt**, stock/consumo {su_v}% → **{su_n}%**")
+    if lineas:
+        est = max(r["estimacion"] for r in arg_nuevo)
+        texto = (f"El USDA publicó una estimación nueva (dato {est}). Cambios respecto de los datos anteriores del panel:\n\n" + "\n".join(lineas) +
+                 "\n\nVer el panel: https://mgutierrez1997.github.io/Brechas-Cambiarias-y-Pases-Granos/produccion.html#mundo\n")
+        destino.write_text(texto, encoding="utf-8")
+        print("Novedades del USDA:\n" + texto)
+    elif destino.exists():
+        destino.unlink()
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     p, mundo = psd()
+    novedades(p, mundo)
     with (OUT / "mundo.csv").open("w", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=["campana", "anio", "grano", "pais", "produccion_t", "consumo_t", "stock_final_t", "exportacion_t", "importacion_t"],
                            lineterminator="\n", extrasaction="ignore")
