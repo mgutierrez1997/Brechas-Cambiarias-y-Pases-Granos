@@ -55,31 +55,66 @@ def get(url, params=None, tries=4, **kw):
             time.sleep(4 * (i + 1))
 
 
+PAISES = {
+    "soja": ["Brazil", "United States", "Argentina", "China", "India", "Paraguay"],
+    "maiz": ["United States", "China", "Brazil", "European Union", "Argentina", "Ukraine"],
+    "trigo": ["European Union", "China", "India", "Russia", "United States", "Canada", "Australia", "Argentina"],
+}
+NOMBRES = {"Brazil": "Brasil", "United States": "Estados Unidos", "Argentina": "Argentina", "China": "China", "India": "India",
+           "Paraguay": "Paraguay", "European Union": "Unión Europea", "Ukraine": "Ucrania", "Russia": "Rusia", "Canada": "Canadá",
+           "Australia": "Australia"}
+MUNDO_ATTRS = {"Production": "produccion_t", "Domestic Consumption": "consumo_t", "Ending Stocks": "stock_final_t",
+               "Exports": "exportacion_t", "Imports": "importacion_t"}
+
+
 def psd():
-    filas = {}
-    meta = {}
+    """Devuelve (filas de Argentina, filas mundiales por país y total)."""
+    filas, meta = {}, {}
+    mundo = {}
     for nombre, url in PSD.items():
         print(f"PSD {nombre}…")
         z = zipfile.ZipFile(io.BytesIO(get(url).content))
         csvname = [n for n in z.namelist() if n.lower().endswith(".csv")][0]
         with z.open(csvname) as fh:
             for r in csv.DictReader(io.TextIOWrapper(fh, encoding="utf-8-sig")):
-                if r["Country_Name"] != "Argentina" or r["Commodity_Description"] not in COMMODITIES:
+                if r["Commodity_Description"] not in COMMODITIES:
                     continue
-                attr = ATTRS.get(r["Attribute_Description"])
                 y = int(r["Market_Year"])
-                if not attr or y < DESDE:
+                if y < DESDE:
                     continue
                 grano = COMMODITIES[r["Commodity_Description"]]
+                valor = round(float(r["Value"]) * 1000)
+                pais = r["Country_Name"]
+                # mundo: todos los países, sumados; detalle para los principales
+                ma = MUNDO_ATTRS.get(r["Attribute_Description"])
+                if ma and grano in PAISES:
+                    tot = mundo.setdefault((y, grano, "Mundo"), {})
+                    tot[ma] = tot.get(ma, 0) + valor
+                    if pais == "China":
+                        sc = mundo.setdefault((y, grano, "Mundo sin China"), {})
+                        sc[ma] = sc.get(ma, 0)
+                    else:
+                        sc = mundo.setdefault((y, grano, "Mundo sin China"), {})
+                        sc[ma] = sc.get(ma, 0) + valor
+                    if pais in PAISES[grano]:
+                        mundo.setdefault((y, grano, NOMBRES[pais]), {})[ma] = valor
+                if pais != "Argentina":
+                    continue
+                attr = ATTRS.get(r["Attribute_Description"])
+                if not attr:
+                    continue
                 k = (y, grano)
-                filas.setdefault(k, {"anio": y, "grano": grano})[attr] = round(float(r["Value"]) * 1000)
+                filas.setdefault(k, {"anio": y, "grano": grano})[attr] = valor
                 meta[k] = f"{r['Calendar_Year']}-{int(r['Month']):02d}"
     out = []
     for (y, g), f in sorted(filas.items()):
         f["campana"] = f"{y}/{str(y + 1)[-2:]}"
         f["estimacion"] = meta[(y, g)]
         out.append(f)
-    return out
+    mout = []
+    for (y, g, pais), f in sorted(mundo.items()):
+        mout.append({"campana": f"{y}/{str(y + 1)[-2:]}", "anio": y, "grano": g, "pais": pais, **f})
+    return out, mout
 
 
 def fob_dia(fecha):
@@ -248,7 +283,13 @@ def fas():
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    p = psd()
+    p, mundo = psd()
+    with (OUT / "mundo.csv").open("w", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=["campana", "anio", "grano", "pais", "produccion_t", "consumo_t", "stock_final_t", "exportacion_t", "importacion_t"],
+                           lineterminator="\n", extrasaction="ignore")
+        w.writeheader()
+        w.writerows(mundo)
+    print(f"Mundo: {len(mundo)} filas")
     cols = ["campana", "grano", "anio", "produccion_t", "exportacion_t", "consumo_t", "molienda_t", "stock_final_t", "estimacion"]
     with (OUT / "psd.csv").open("w", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=cols, lineterminator="\n", extrasaction="ignore")
