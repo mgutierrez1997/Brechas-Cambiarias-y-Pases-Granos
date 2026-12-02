@@ -27,6 +27,7 @@ Dashboard de las brechas entre los tipos de cambio de Argentina desde 2013:
 - **Producción, exportación y molienda por campaña** de soja, maíz, trigo y girasol desde 2010/11, con la **proyección de la campaña nueva** (USDA PSD).
 - **Valor de la cosecha** por campaña: producción a **FOB oficial** (dólares que mueve la cosecha), producción a **FAS teórico** (lo que cobra el productor en puerto) y la diferencia (**retenciones y gastos de exportación**), más el valor de lo exportado como grano.
 - Tabla por campaña y grano con toneladas, precios promedio y valores.
+- **Oferta y demanda mundial** de soja, maíz y trigo: producción por país (EE.UU., Brasil, Argentina, China, UE, India, Rusia, Ucrania, Canadá, Australia, Paraguay según el grano), consumo, stock final y **relación stock/consumo** (con y sin China), con la proyección del USDA y una lectura del sesgo de precios por oferta y demanda.
 
 ## Fuentes
 
