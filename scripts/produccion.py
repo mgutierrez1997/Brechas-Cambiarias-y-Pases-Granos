@@ -325,7 +325,7 @@ def novedades(arg_nuevo, mundo_nuevo):
     if lineas:
         est = max(r["estimacion"] for r in arg_nuevo)
         texto = (f"El USDA publicó una estimación nueva (dato {est}). Cambios respecto de los datos anteriores del panel:\n\n" + "\n".join(lineas) +
-                 "\n\nVer el panel: https://mgutierrez1997.github.io/Brechas-Cambiarias-y-Pases-Granos/produccion.html#mundo\n")
+                 "\n\nVer el panel: https://mgutierrez1997.github.io/Brechas-Cambiarias-y-Pases-Granos/mundo.html\n")
         destino.write_text(texto, encoding="utf-8")
         print("Novedades del USDA:\n" + texto)
     elif destino.exists():

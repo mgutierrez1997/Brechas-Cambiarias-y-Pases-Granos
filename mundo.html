@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oferta y demanda mundial de granos</title>
+<meta name="description" content="Producción, consumo y stocks mundiales de soja, maíz y trigo por país y campaña (USDA), relación stock/consumo y lectura del sesgo de precios.">
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+<style>
+:root{
+  --bg:#ffffff;--panel:#f7f7f5;--fg:#1d1d1b;--muted:#6b6b66;--line:#e3e2dc;
+  --soja:#3f8f3a;--maiz:#d9a21b;--trigo:#b5651d;--girasol:#3b6fd8;
+  --bad:#cf4b45;--ok:#2f9a5b;--grid:#ecebe6;--ref:#b9b8b1;--pop:#ffffff;--shadow:0 6px 24px rgba(0,0,0,.12);
+  --serif:Georgia,"Times New Roman",serif;--sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#191918;--panel:#222220;--fg:#ecebe6;--muted:#a3a29b;--line:#34332f;
+  --soja:#6cc463;--maiz:#f0c04a;--trigo:#e08d4a;--girasol:#7aa2f7;
+  --bad:#ef7a73;--ok:#5cc98a;--grid:#2c2b28;--ref:#5b5a55;--pop:#2a2a27;--shadow:0 6px 24px rgba(0,0,0,.5);
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:15px;line-height:1.45}
+.bx{max-width:1180px;margin:0 auto;padding:20px 20px 48px;display:flex;flex-direction:column;gap:22px}
+.nav{display:flex;flex-wrap:wrap;gap:8px;font-size:14px}
+.nav a{--c:var(--muted);padding:7px 14px;border-radius:999px;text-decoration:none;font-weight:600;color:var(--c);border:1.5px solid var(--c);background:transparent;transition:background .15s,color .15s}
+.nav a.t-brechas{--c:#3b6fd8}.nav a.t-granos{--c:#3f8f3a}.nav a.t-prod{--c:#c2410c}.nav a.t-mundo{--c:#7c3aed}
+@media (prefers-color-scheme:dark){.nav a.t-brechas{--c:#7aa2f7}.nav a.t-granos{--c:#6cc463}.nav a.t-prod{--c:#fb923c}.nav a.t-mundo{--c:#a78bfa}}
+.nav a:hover{background:color-mix(in srgb,var(--c) 12%,transparent)}
+.nav a[aria-current="page"]{background:var(--c);color:#fff}
+@media (prefers-color-scheme:dark){.nav a[aria-current="page"]{color:#111}}
+h1{font-family:var(--serif);font-weight:400;font-size:30px;margin:0;color:#7c3aed}
+@media (prefers-color-scheme:dark){h1{color:#a78bfa}}
+.lede{margin:6px 0 0;color:var(--muted);max-width:78ch}
+.lede b{color:var(--fg);font-weight:600;font-variant-numeric:tabular-nums}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.card,.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px;min-width:0}
+.card h2,.panel h2{margin:0;font-size:16px;font-weight:600;display:flex;align-items:center;gap:8px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin-top:10px;font-size:13px;align-items:baseline}
+.kv span{color:var(--muted)}
+.kv b{font-variant-numeric:tabular-nums;font-weight:600;text-align:right}
+.kv b small{display:block;font-weight:400;font-size:11px}
+.big{font-family:var(--serif);font-size:28px;font-variant-numeric:tabular-nums;margin:6px 0 0}
+.big small{font-family:var(--sans);font-size:12px;color:var(--muted)}
+.up{color:var(--ok)}.down{color:var(--bad)}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;flex:none}
+.panel{display:flex;flex-direction:column;gap:12px}
+.cap{margin:0;font-size:12px;color:var(--muted)}
+.ctrls{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{font:inherit;font-size:13px;padding:6px 14px;background:transparent;color:var(--muted);border:0;border-right:1px solid var(--line);cursor:pointer}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed="true"]{background:var(--bg);color:var(--fg);font-weight:600}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.chart{position:relative;min-height:340px;width:100%}
+.chart svg{display:block;width:100%;overflow:visible}
+.chart .tick text{fill:var(--muted);font-size:12px;font-family:var(--sans)}
+.chart .domain{stroke:var(--ref)}
+.chart .tick line{stroke:var(--grid)}
+.tip{position:absolute;pointer-events:none;background:var(--pop);border:1px solid var(--line);box-shadow:var(--shadow);border-radius:8px;padding:8px 10px;font-size:12px;min-width:200px;z-index:2;font-variant-numeric:tabular-nums}
+.tip .t{font-weight:600;margin-bottom:4px}
+.tip .h{margin:6px 0 2px;padding-top:6px;border-top:1px solid var(--line);color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+.tip .r{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.tip .r span:first-child{display:inline-flex;align-items:center;gap:6px;color:var(--muted)}
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
+th,td{padding:6px 10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child,th:nth-child(2),td:nth-child(2){text-align:left}
+thead th{color:var(--muted);font-weight:600}
+tr.proy td{font-style:italic}
+.tag{display:inline-block;font-size:10px;padding:1px 6px;border-radius:999px;background:color-mix(in srgb,#7c3aed 15%,transparent);color:#7c3aed;font-style:normal;margin-left:6px;font-weight:600}
+details{font-size:12px;color:var(--muted)}
+details summary{cursor:pointer}
+.err{color:var(--bad)}
+.sub-h{margin:6px 0 0;font-size:14px;font-weight:600}
+.mk{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.mk .l{font-size:12px;color:var(--muted)}
+.mk .v{font-family:var(--serif);font-size:24px;font-variant-numeric:tabular-nums;margin-top:2px}
+.mk .d{font-size:12px;font-variant-numeric:tabular-nums}
+@media (max-width:540px){h1{font-size:25px}}
+</style>
+</head>
+<body>
+<div class="bx">
+  <nav class="nav"><a class="t-brechas" href="index.html">Brechas cambiarias</a><a class="t-granos" href="granos.html">Granos y pases</a><a class="t-prod" href="produccion.html">Producción y exportación</a><a class="t-mundo" href="mundo.html" aria-current="page">Oferta y demanda mundial</a></nav>
+  <header>
+    <h1>Oferta y demanda mundial</h1>
+    <p class="lede">Producción, consumo y stocks de soja, maíz y trigo en el mundo, por país y campaña, con la proyección del USDA. Sirve para leer si el balance empuja los precios hacia arriba o hacia abajo.</p>
+  </header>
+
+  <section class="panel" id="mundo">
+    <h2>Balance por grano <span class="tag">USDA</span></h2>
+    <div class="ctrls">
+      <div class="seg" role="group" aria-label="Grano" id="sel-mundo"></div>
+    </div>
+    <p class="lede" id="mundo-lectura" style="margin:0"></p>
+    <div class="kpis" id="mundo-kpis"></div>
+    <h3 class="sub-h">Producción por país (millones de toneladas)</h3>
+    <div class="legend" id="leg-mundo"></div>
+    <div class="chart" id="g-mundo"></div>
+    <h3 class="sub-h">Relación stock final / consumo</h3>
+    <p class="cap">Qué porcentaje del consumo de un año queda en stock al final de la campaña. Cuanto más baja, más ajustado el mercado y más sensible el precio a cualquier problema de oferta; cuanto más alta, más holgura y más presión bajista. China guarda una parte enorme de los stocks mundiales de maíz y trigo que no sale al mercado, por eso se muestra también sin China.</p>
+    <div class="legend" id="leg-su"></div>
+    <div class="chart" id="g-su" style="min-height:280px"></div>
+    <div class="tw"><table>
+      <thead id="t-mundo-h"></thead>
+      <tbody id="t-mundo"></tbody>
+    </table></div>
+  </section>
+
+  <details>
+    <summary>Fuentes, definiciones y advertencias</summary>
+    <ul>
+      <li>Oferta y demanda mundial: USDA PSD, suma de todos los países (cada uno con su propio año comercial, igual que el USDA). Stock/consumo = stock final ÷ consumo doméstico. "Mundo sin China" descuenta producción, consumo y stocks de China. La lectura alcista/bajista es solo una referencia de oferta y demanda: el precio también depende de la demanda china, el clima, el dólar, la energía y el posicionamiento de los fondos. No es una recomendación de inversión.</li>
+      <li>Los datos se actualizan solos todos los días hábiles a las 10:30 y 19:10; el USDA publica una estimación nueva una vez por mes (informe WASDE).</li>
+    </ul>
+  </details>
+</div>
+
+<script>
+const nl = d3.formatLocale({decimal: ',', thousands: '.', grouping: [3], currency: ['$', '']});
+const f1 = nl.format(',.1f'), f0 = nl.format(',.0f'), fs1 = nl.format('+,.1f');
+const mt = (t) => t == null ? '—' : f1(t / 1e6);
+const musd = (v) => v == null ? '—' : 'US$ ' + f0(v / 1e6) + ' M';
+const G = [{k: 'soja', n: 'Soja', c: 'var(--soja)', w: 4}, {k: 'maiz', n: 'Maíz', c: 'var(--maiz)', w: 3}, {k: 'trigo', n: 'Trigo', c: 'var(--trigo)', w: 12}, {k: 'girasol', n: 'Girasol', c: 'var(--girasol)', w: 1}];
+// w = mes de inicio de la campaña comercial (1 = enero)
+const S = {gProd: 'todos', gValor: 'todos', medida: 'prod'};
+let D = {};
+
+function el(tag, cls, txt) { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+const row = (label, value, color) => { const r = el('div', 'r'); const a = el('span'); if (color) { const s = el('span', 'sw'); s.style.background = color; a.append(s); } a.append(document.createTextNode(label)); r.append(a, el('span', null, value)); return r; };
+
+function barChart(host, {data, keys, colors, stacked, yFmt, tipFn, overlay, line}) {
+  host.replaceChildren();
+  const W = Math.max(300, host.clientWidth), H = W < 520 ? 300 : 360;
+  const m = {t: 14, r: line ? 46 : 14, b: 46, l: 44};
+  const x = d3.scaleBand().domain(data.map((d) => d.camp)).range([m.l, W - m.r]).padding(0.22);
+  const tot = (d) => stacked ? d3.sum(keys, (k) => d[k] || 0) : d3.max(keys, (k) => d[k] || 0);
+  const y = d3.scaleLinear().domain([0, d3.max(data, tot) || 1]).nice().range([H - m.b, m.t]);
+  const svg = d3.select(host).append('svg').attr('height', H).attr('viewBox', `0 0 ${W} ${H}`).attr('role', 'img').attr('aria-label', host.dataset.label || 'Gráfico de barras');
+  const defs = svg.append('defs');
+  const ya = svg.append('g'); ya.call(d3.axisLeft(y).ticks(6).tickFormat(yFmt).tickSize(0));
+  let wl = 0; ya.selectAll('text').each(function () { wl = Math.max(wl, this.getComputedTextLength()); });
+  m.l = Math.ceil(wl) + 12; x.range([m.l, W - m.r]);
+  ya.attr('transform', `translate(${m.l},0)`); ya.select('.domain').remove(); ya.selectAll('.tick line').attr('x2', W - m.l - m.r); ya.selectAll('text').attr('x', -8);
+  const xa = svg.append('g').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).tickSizeOuter(0));
+  const every = Math.ceil(data.length / Math.max(4, Math.floor((W - m.l - m.r) / 52)));
+  xa.selectAll('.tick text').attr('transform', 'rotate(-35)').style('text-anchor', 'end').attr('dx', '-0.4em').attr('dy', '0.5em').style('display', (d, i) => (data.length - 1 - i) % every === 0 ? null : 'none');
+  const bw = x.bandwidth();
+  data.forEach((d, i) => {
+    let acc = 0;
+    keys.forEach((k, j) => {
+      const v = d[k] || 0; if (!v) return;
+      const x0 = stacked ? x(d.camp) : x(d.camp) + (bw / keys.length) * j; const w = stacked ? bw : bw / keys.length;
+      const y1 = stacked ? y(acc + v) : y(v), y0 = stacked ? y(acc) : y(0);
+      let fill = colors[k];
+      if (d.proy) {
+        const id = `h-${host.id}-${String(k).replace(/[^a-z0-9]/gi, '_')}`;
+        if (defs.select('#' + id).empty()) { const p = defs.append('pattern').attr('id', id).attr('patternUnits', 'userSpaceOnUse').attr('width', 6).attr('height', 6).attr('patternTransform', 'rotate(45)');
+          p.append('rect').attr('width', 6).attr('height', 6).style('fill', colors[k]).style('opacity', 0.45); p.append('line').attr('x1', 0).attr('y1', 0).attr('x2', 0).attr('y2', 6).style('stroke', colors[k]).style('stroke-width', 3); }
+        fill = `url(#${id})`;
+      }
+      svg.append('rect').attr('x', x0).attr('y', y1).attr('width', w).attr('height', Math.max(0, y0 - y1)).style('fill', fill);
+      acc += v;
+    });
+    if (overlay) { const v = d[overlay.key]; if (v) svg.append('rect').attr('x', x(d.camp) + bw * 0.22).attr('y', y(v)).attr('width', bw * 0.56).attr('height', y(0) - y(v)).style('fill', overlay.color).style('opacity', d.proy ? 0.55 : 0.9); }
+    if (d.proy) svg.append('text').attr('x', x(d.camp) + bw / 2).attr('y', y(tot(d)) - 5).attr('text-anchor', 'middle').style('font-size', '10px').style('fill', 'var(--muted)').text('proy.');
+  });
+  if (line) {
+    const y2 = d3.scaleLinear().domain([0, 100]).range([H - m.b, m.t]);
+    svg.append('g').attr('transform', `translate(${W - m.r},0)`).call(d3.axisRight(y2).ticks(5).tickFormat((v) => v + '%').tickSize(0)).call((g) => g.select('.domain').remove()).selectAll('text').attr('x', 6);
+    const pts = data.filter((d) => d[line.key] != null);
+    svg.append('path').datum(pts).attr('d', d3.line().x((d) => x(d.camp) + bw / 2).y((d) => y2(d[line.key]))).style('fill', 'none').style('stroke', line.color).style('stroke-width', 2);
+    svg.append('g').selectAll('circle').data(pts).join('circle').attr('cx', (d) => x(d.camp) + bw / 2).attr('cy', (d) => y2(d[line.key])).attr('r', 3).style('fill', line.color);
+  }
+  const tip = el('div', 'tip'); tip.hidden = true; host.append(tip);
+  const hl = svg.append('rect').style('fill', 'var(--fg)').style('opacity', 0).style('pointer-events', 'none');
+  svg.append('rect').attr('x', m.l).attr('y', m.t).attr('width', W - m.l - m.r).attr('height', H - m.t - m.b).style('fill', 'transparent').style('touch-action', 'pan-y')
+    .on('pointermove pointerdown', (ev) => {
+      const [mx] = d3.pointer(ev, svg.node()); const step = x.step(); const i = Math.max(0, Math.min(data.length - 1, Math.floor((mx - m.l - x.paddingOuter() * step) / step)));
+      const d = data[i]; hl.attr('x', x(d.camp) - 3).attr('width', bw + 6).attr('y', m.t).attr('height', H - m.t - m.b).style('opacity', 0.05);
+      tip.replaceChildren(...tipFn(d)); tip.hidden = false;
+      const sc = svg.node().getBoundingClientRect().width / W; const tw = tip.offsetWidth; const px = (x(d.camp) + bw) * sc + 10;
+      tip.style.left = Math.max(0, px + tw > host.clientWidth ? x(d.camp) * sc - tw - 10 : px) + 'px'; tip.style.top = (m.t * sc) + 'px';
+    })
+    .on('pointerleave', () => { tip.hidden = true; hl.style('opacity', 0); });
+}
+
+
+const PAL = ['#2563eb', '#16a34a', '#d97706', '#dc2626', '#7c3aed', '#0891b2', '#db2777', '#65a30d'];
+const MG = [{k: 'soja', n: 'Soja'}, {k: 'maiz', n: 'Maíz'}, {k: 'trigo', n: 'Trigo'}];
+let W = {};
+function prepareMundo(mundo) {
+  W = {};
+  for (const r of mundo) {
+    const o = {camp: r.campana, anio: +r.anio, pais: r.pais};
+    for (const k of ['produccion_t', 'consumo_t', 'stock_final_t', 'exportacion_t', 'importacion_t']) o[k] = r[k] ? +r[k] : null;
+    ((W[r.grano] ||= {})[r.pais] ||= []).push(o);
+  }
+  for (const g in W) for (const p in W[g]) W[g][p].sort((a, b) => a.anio - b.anio);
+  S.gMundo = 'soja';
+  const host = document.getElementById('sel-mundo'); host.replaceChildren();
+  for (const g of MG) { const b = el('button', null, g.n); b.type = 'button'; b.setAttribute('aria-pressed', String(S.gMundo === g.k));
+    b.addEventListener('click', () => { S.gMundo = g.k; host.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); drawMundo(); }); host.append(b); }
+}
+function lineCat(host, {cats, series, yFmt, tipFn}) {
+  host.replaceChildren();
+  const Wd = Math.max(300, host.clientWidth), H = 280, m = {t: 14, r: 16, b: 46, l: 44};
+  const vals = series.flatMap((s) => s.vals.filter((v) => v != null));
+  const y = d3.scaleLinear().domain([Math.min(0, d3.min(vals)), d3.max(vals) * 1.1]).nice().range([H - m.b, m.t]);
+  const svg = d3.select(host).append('svg').attr('height', H).attr('viewBox', `0 0 ${Wd} ${H}`).attr('role', 'img').attr('aria-label', 'Relación stock final sobre consumo');
+  const ya = svg.append('g'); ya.call(d3.axisLeft(y).ticks(6).tickFormat(yFmt).tickSize(0));
+  let wl = 0; ya.selectAll('text').each(function () { wl = Math.max(wl, this.getComputedTextLength()); }); m.l = Math.ceil(wl) + 12;
+  ya.attr('transform', `translate(${m.l},0)`); ya.select('.domain').remove(); ya.selectAll('.tick line').attr('x2', Wd - m.l - m.r); ya.selectAll('text').attr('x', -8);
+  const x = d3.scalePoint().domain(cats).range([m.l + 10, Wd - m.r - 10]);
+  const xa = svg.append('g').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).tickSizeOuter(0));
+  const every = Math.ceil(cats.length / Math.max(4, Math.floor((Wd - m.l - m.r) / 52)));
+  xa.selectAll('.tick text').attr('transform', 'rotate(-35)').style('text-anchor', 'end').attr('dx', '-0.4em').attr('dy', '0.5em').style('display', (d, i) => (cats.length - 1 - i) % every === 0 ? null : 'none');
+  series.forEach((s, si) => {
+    const pts = cats.map((c, i) => ({c, v: s.vals[i]})).filter((p) => p.v != null);
+    const n = pts.length;
+    svg.append('path').datum(pts.slice(0, Math.max(1, n - 1))).attr('d', d3.line().x((p) => x(p.c)).y((p) => y(p.v))).style('fill', 'none').style('stroke', s.c).style('stroke-width', 2.2);
+    if (n > 1) svg.append('path').datum(pts.slice(n - 2)).attr('d', d3.line().x((p) => x(p.c)).y((p) => y(p.v))).style('fill', 'none').style('stroke', s.c).style('stroke-width', 2.2).style('stroke-dasharray', '4 3');
+    svg.append('g').selectAll('circle').data(pts).join('circle').attr('cx', (p) => x(p.c)).attr('cy', (p) => y(p.v)).attr('r', 3).style('fill', s.c);
+    const other = series[1 - si]?.vals.at(-1); const below = other != null && other > (s.vals.at(-1) ?? 0);
+    const lp = pts[n - 1]; if (lp) svg.append('text').attr('x', x(lp.c)).attr('y', y(lp.v) + (below ? 16 : -8)).attr('text-anchor', 'middle').style('font-size', '11px').style('font-weight', 600).style('fill', s.c).text(yFmt(lp.v));
+  });
+  const tip = el('div', 'tip'); tip.hidden = true; host.append(tip);
+  const rule = svg.append('line').attr('y1', m.t).attr('y2', H - m.b).style('stroke', 'var(--ref)').style('opacity', 0);
+  svg.append('rect').attr('x', m.l).attr('y', m.t).attr('width', Wd - m.l - m.r).attr('height', H - m.t - m.b).style('fill', 'transparent').style('touch-action', 'pan-y')
+    .on('pointermove pointerdown', (ev) => { const [mx] = d3.pointer(ev, svg.node()); const i = d3.minIndex(cats, (c) => Math.abs(x(c) - mx)); const c = cats[i];
+      rule.attr('x1', x(c)).attr('x2', x(c)).style('opacity', 1); tip.replaceChildren(...tipFn(i)); tip.hidden = false;
+      const sc = svg.node().getBoundingClientRect().width / Wd; const tw = tip.offsetWidth; let left = x(c) * sc + 12; if (left + tw > host.clientWidth) left = x(c) * sc - tw - 12;
+      tip.style.left = Math.max(0, left) + 'px'; tip.style.top = (m.t * sc) + 'px'; })
+    .on('pointerleave', () => { tip.hidden = true; rule.style('opacity', 0); });
+}
+function drawMundo() {
+  const g = S.gMundo; const gd = W[g]; if (!gd) return;
+  const mundo = gd['Mundo'], sinCh = gd['Mundo sin China'];
+  const cats = mundo.map((r) => r.camp); const proyCamp = cats[cats.length - 1];
+  const paises = Object.keys(gd).filter((p) => !p.startsWith('Mundo')).sort((a, b) => (gd[b].at(-1)?.produccion_t || 0) - (gd[a].at(-1)?.produccion_t || 0));
+  const color = Object.fromEntries(paises.map((p, i) => [p, PAL[i % PAL.length]])); color['Resto del mundo'] = 'var(--ref)';
+  const su = (r) => r && r.consumo_t ? r.stock_final_t / r.consumo_t * 100 : null;
+  const cur = mundo.at(-1), prev = mundo.at(-2), cS = sinCh.at(-1), pS = sinCh.at(-2);
+  const pct = (a, b) => (a != null && b) ? (a / b - 1) * 100 : null;
+  // KPIs
+  const kh = document.getElementById('mundo-kpis'); kh.replaceChildren();
+  const card = (label, v, d, dTxt) => { const c = el('div', 'mk'); c.append(el('div', 'l', label), el('div', 'v', v)); if (dTxt) c.append(el('div', 'd ' + (d == null ? '' : d >= 0 ? 'up' : 'down'), dTxt)); kh.append(c); };
+  card(`Producción mundial ${cur.camp}`, mt(cur.produccion_t) + ' Mt', pct(cur.produccion_t, prev.produccion_t), `${fs1(pct(cur.produccion_t, prev.produccion_t))}% vs ${prev.camp}`);
+  card(`Consumo mundial ${cur.camp}`, mt(cur.consumo_t) + ' Mt', pct(cur.consumo_t, prev.consumo_t), `${fs1(pct(cur.consumo_t, prev.consumo_t))}% vs ${prev.camp}`);
+  card(`Stock final ${cur.camp}`, mt(cur.stock_final_t) + ' Mt', pct(cur.stock_final_t, prev.stock_final_t), `${fs1(pct(cur.stock_final_t, prev.stock_final_t))}% vs ${prev.camp}`);
+  const dsu = su(cur) - su(prev);
+  card('Stock / consumo', f1(su(cur)) + '%', null, `${fs1(dsu)} pp vs ${prev.camp} · sin China ${f1(su(cS))}% (${fs1(su(cS) - su(pS))} pp)`);
+  // lectura
+  const L = document.getElementById('mundo-lectura'); L.replaceChildren();
+  const B = (t) => Object.assign(el('b'), {textContent: t});
+  const bal = cur.produccion_t - cur.consumo_t;
+  const avg5 = d3.mean(mundo.slice(-6, -1), su);
+  const sesgo = dsu < -0.75 ? 'un mercado más ajustado, que en principio sostiene o empuja los precios (sesgo alcista)' : dsu > 0.75 ? 'más holgura, que en principio presiona los precios (sesgo bajista)' : 'un balance parecido al de la campaña anterior (sesgo neutro)';
+  const vsProm = su(cur) < avg5 - 0.5 ? ', por debajo del promedio reciente' : su(cur) > avg5 + 0.5 ? ', por encima del promedio reciente' : ', en línea con el promedio reciente';
+  const gName = MG.find((x) => x.k === g).n.toLowerCase();
+  L.append(`Para ${cur.camp} el USDA proyecta una producción mundial de ${gName} de `, B(mt(cur.produccion_t) + ' Mt'), ` (${fs1(pct(cur.produccion_t, prev.produccion_t))}%) y un consumo de `, B(mt(cur.consumo_t) + ' Mt'),
+    ` (${fs1(pct(cur.consumo_t, prev.consumo_t))}%): ${bal >= 0 ? 'sobran' : 'faltan'} `, B(f1(Math.abs(bal) / 1e6) + ' Mt'), '. La relación stock/consumo pasa de ', B(f1(su(prev)) + '%'), ' a ', B(f1(su(cur)) + '%'),
+    ` (promedio de las 5 campañas previas: ${f1(avg5)}%${vsProm}): ${sesgo}.`);
+  // producción por país
+  const lg = document.getElementById('leg-mundo'); lg.replaceChildren();
+  for (const p of [...paises, 'Resto del mundo']) { const sp = el('span'); const sw = el('span', 'sw'); sw.style.background = color[p]; sp.append(sw, p); lg.append(sp); }
+  lg.append(Object.assign(el('span'), {textContent: `Barra rayada: ${proyCamp} proyectada`}));
+  const data = cats.map((c, i) => { const o = {camp: c, proy: c === proyCamp}; let sum = 0;
+    for (const p of paises) { const r = gd[p].find((x) => x.camp === c); o[p] = r?.produccion_t || 0; sum += o[p]; }
+    o['Resto del mundo'] = Math.max(0, (mundo[i].produccion_t || 0) - sum); o._tot = mundo[i].produccion_t; return o; });
+  barChart(document.getElementById('g-mundo'), {data, keys: [...paises, 'Resto del mundo'], colors: color, stacked: true, yFmt: (v) => f0(v / 1e6),
+    tipFn: (d) => { const out = [el('div', 't', `${MG.find((x) => x.k === g).n} ${d.camp}${d.proy ? ' (proyectada)' : ''}`), row('Mundo', mt(d._tot) + ' Mt')];
+      for (const p of [...paises, 'Resto del mundo']) out.push(row(p, `${mt(d[p])} Mt · ${f0(d[p] / d._tot * 100)}%`, color[p])); return out; }});
+  // stock/consumo
+  const lsu = document.getElementById('leg-su'); lsu.replaceChildren();
+  for (const [n, c] of [['Mundo', 'var(--fg)'], ['Mundo sin China', '#c2410c']]) { const sp = el('span'); const sw = el('span', 'sw'); sw.style.background = c; sp.append(sw, n); lsu.append(sp); }
+  lsu.append(Object.assign(el('span'), {textContent: 'Tramo punteado: proyección'}));
+  lineCat(document.getElementById('g-su'), {cats, series: [{c: 'var(--fg)', vals: mundo.map(su)}, {c: '#c2410c', vals: sinCh.map(su)}], yFmt: (v) => f0(v) + '%',
+    tipFn: (i) => [el('div', 't', `Campaña ${cats[i]}${cats[i] === proyCamp ? ' (proyectada)' : ''}`), row('Stock/consumo mundo', f1(su(mundo[i])) + '%', 'var(--fg)'), row('Sin China', f1(su(sinCh[i])) + '%', '#c2410c'),
+      el('div', 'h', 'Mundo (Mt)'), row('Producción', mt(mundo[i].produccion_t)), row('Consumo', mt(mundo[i].consumo_t)), row('Stock final', mt(mundo[i].stock_final_t))]});
+  // tabla por país
+  const last3 = cats.slice(-3);
+  const th = document.getElementById('t-mundo-h'); th.replaceChildren();
+  const trh = el('tr'); trh.append(el('th', null, 'País'), ...last3.map((c) => el('th', null, `Prod. ${c}${c === proyCamp ? ' (proy.)' : ''}`)), el('th', null, 'Var. proy.'), el('th', null, `% mundial ${proyCamp}`), el('th', null, `Export. ${proyCamp}`), el('th', null, `Stock final ${proyCamp}`)); th.append(trh);
+  const tb = document.getElementById('t-mundo'); tb.replaceChildren();
+  for (const p of [...paises, 'Mundo']) {
+    const rs = last3.map((c) => gd[p].find((x) => x.camp === c)); const a = rs[1]?.produccion_t, b = rs[2]?.produccion_t; const v = pct(b, a);
+    const tr = el('tr'); const c0 = el('td'); if (color[p]) { const sw = el('span', 'sw'); sw.style.background = color[p]; sw.style.marginRight = '6px'; c0.append(sw); } c0.append(p); if (p === 'Mundo') c0.style.fontWeight = 600;
+    tr.append(c0, ...rs.map((r) => el('td', null, mt(r?.produccion_t))), el('td', v == null ? '' : v >= 0 ? 'up' : 'down', v == null ? '—' : fs1(v) + '%'),
+      el('td', null, b ? f0(b / mundo.at(-1).produccion_t * 100) + '%' : '—'), el('td', null, mt(rs[2]?.exportacion_t)), el('td', null, mt(rs[2]?.stock_final_t)));
+    tb.append(tr);
+  }
+}
+
+async function load() {
+  try {
+    const mundo = await d3.csv('data/produccion/mundo.csv?v=' + Date.now());
+    prepareMundo(mundo); drawMundo();
+    let rt; new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(drawMundo, 150); }).observe(document.querySelector('.bx'));
+  } catch (e) { const l = document.getElementById('mundo-lectura'); l.textContent = 'No se pudieron cargar los datos.'; l.className = 'lede err'; console.error(e); }
+}
+load();
+</script>
+</body>
+</html>

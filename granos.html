@@ -23,8 +23,8 @@ body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--sans);font-
 .bx{max-width:1180px;margin:0 auto;padding:20px 20px 48px;display:flex;flex-direction:column;gap:22px}
 .nav{display:flex;flex-wrap:wrap;gap:8px;font-size:14px}
 .nav a{--c:var(--muted);padding:7px 14px;border-radius:999px;text-decoration:none;font-weight:600;color:var(--c);border:1.5px solid var(--c);background:transparent;transition:background .15s,color .15s}
-.nav a.t-brechas{--c:#3b6fd8}.nav a.t-granos{--c:#3f8f3a}.nav a.t-prod{--c:#c2410c}
-@media (prefers-color-scheme:dark){.nav a.t-brechas{--c:#7aa2f7}.nav a.t-granos{--c:#6cc463}.nav a.t-prod{--c:#fb923c}}
+.nav a.t-brechas{--c:#3b6fd8}.nav a.t-granos{--c:#3f8f3a}.nav a.t-prod{--c:#c2410c}.nav a.t-mundo{--c:#7c3aed}
+@media (prefers-color-scheme:dark){.nav a.t-brechas{--c:#7aa2f7}.nav a.t-granos{--c:#6cc463}.nav a.t-prod{--c:#fb923c}.nav a.t-mundo{--c:#a78bfa}}
 .nav a:hover{background:color-mix(in srgb,var(--c) 12%,transparent)}
 .nav a[aria-current="page"]{background:var(--c);color:#fff}
 @media (prefers-color-scheme:dark){.nav a[aria-current="page"]{color:#111}}
@@ -87,7 +87,7 @@ details summary{cursor:pointer}
 </head>
 <body>
 <div class="bx">
-  <nav class="nav"><a class="t-brechas" href="index.html">Brechas cambiarias</a><a class="t-granos" href="granos.html" aria-current="page">Granos y pases</a><a class="t-prod" href="produccion.html">Producción y exportación</a></nav>
+  <nav class="nav"><a class="t-brechas" href="index.html">Brechas cambiarias</a><a class="t-granos" href="granos.html" aria-current="page">Granos y pases</a><a class="t-prod" href="produccion.html">Producción y exportación</a><a class="t-mundo" href="mundo.html">Oferta y demanda mundial</a></nav>
   <header class="top">
     <div>
       <h1 class="t-granos">Granos en dólares A3500 y pases de futuros</h1>
