@@ -96,18 +96,22 @@ details summary{cursor:pointer}
   </section>
 
   <section class="panel" id="valor">
-    <h2>Valor de las exportaciones a precio FOB oficial</h2>
+    <h2>Valor a precio FOB oficial</h2>
     <div class="ctrls">
+      <div class="seg" role="group" aria-label="Qué valorizar" id="sel-medida">
+        <button type="button" data-m="prod" aria-pressed="true">Producción</button>
+        <button type="button" data-m="expo" aria-pressed="false">Exportación</button>
+      </div>
       <div class="seg" role="group" aria-label="Grano" id="sel-valor"></div>
     </div>
-    <p class="cap">Toneladas exportadas de la campaña × precio FOB oficial promedio de sus 12 meses de comercialización. Para los meses que todavía no pasaron se usa el FOB a futuro del último precio oficial publicado.</p>
+    <p class="cap" id="cap-valor"></p>
     <div class="chart" id="g-valor"></div>
   </section>
 
   <section class="panel" id="tabla-sec">
     <h2>Detalle por campaña</h2>
     <div class="tw"><table>
-      <thead><tr><th>Campaña</th><th>Grano</th><th>Producción (Mt)</th><th>Exportación (Mt)</th><th>% exportado</th><th>Molienda (Mt)</th><th>FOB prom. (USD/t)</th><th>Valor exportado (US$ M)</th></tr></thead>
+      <thead><tr><th>Campaña</th><th>Grano</th><th>Producción (Mt)</th><th>Exportación (Mt)</th><th>% exportado</th><th>Molienda (Mt)</th><th>FOB prom. (USD/t)</th><th>Valor producción (US$ M)</th><th>Valor exportado (US$ M)</th></tr></thead>
       <tbody id="tabla"></tbody>
     </table></div>
   </section>
@@ -120,6 +124,7 @@ details summary{cursor:pointer}
       <li>Exportación = grano sin procesar. La soja y el girasol se exportan sobre todo como harina y aceite: por eso se muestra la molienda aparte y la exportación de grano es baja.</li>
       <li>Precio FOB: precios FOB oficiales de la Secretaría de Agricultura (un día por mes), posición a granel de menor precio para el mes de embarque.</li>
       <li>El valor exportado es una estimación (toneladas × FOB promedio), no el valor declarado en aduana.</li>
+      <li>El valor de la producción es bruto y a precio FOB (paridad de exportación): valúa toda la cosecha como si se vendiera al exterior, sin descontar fletes, gastos ni derechos de exportación. Es una medida del tamaño de la cosecha en dólares, no del ingreso del productor (que se aproxima mejor con el FAS).</li>
     </ul>
   </details>
 </div>
@@ -131,7 +136,7 @@ const mt = (t) => t == null ? '—' : f1(t / 1e6);
 const musd = (v) => v == null ? '—' : 'US$ ' + f0(v / 1e6) + ' M';
 const G = [{k: 'soja', n: 'Soja', c: 'var(--soja)', w: 4}, {k: 'maiz', n: 'Maíz', c: 'var(--maiz)', w: 3}, {k: 'trigo', n: 'Trigo', c: 'var(--trigo)', w: 12}, {k: 'girasol', n: 'Girasol', c: 'var(--girasol)', w: 1}];
 // w = mes de inicio de la campaña comercial (1 = enero)
-const S = {gProd: 'todos', gValor: 'todos'};
+const S = {gProd: 'todos', gValor: 'todos', medida: 'prod'};
 let D = {};
 
 function el(tag, cls, txt) { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
@@ -151,7 +156,8 @@ function prepare(psd, fob) {
     const fobAvg = precios.length ? d3.mean(precios) : null;
     const expo = r.exportacion_t ? +r.exportacion_t : null;
     return {camp: r.campana, anio: +r.anio, g: r.grano, prod: r.produccion_t ? +r.produccion_t : null, expo, mol: r.molienda_t ? +r.molienda_t : null,
-      est: r.estimacion, fob: fobAvg, fwdMeses: fwd, mesesFob: precios.length, valor: expo != null && fobAvg != null ? expo * fobAvg : null, desde: months[0], hasta: months[11]};
+      est: r.estimacion, fob: fobAvg, fwdMeses: fwd, mesesFob: precios.length, valor: expo != null && fobAvg != null ? expo * fobAvg : null,
+      valorProd: r.produccion_t && fobAvg != null ? +r.produccion_t * fobAvg : null, desde: months[0], hasta: months[11]};
   });
   const maxY = d3.max(rows, (r) => r.anio);
   for (const r of rows) r.proy = r.anio === maxY;
@@ -162,10 +168,10 @@ function prepare(psd, fob) {
 function renderKpis() {
   const host = document.getElementById('kpis'); host.replaceChildren();
   const cur = D.rows.filter((r) => r.anio === D.maxY), prev = D.rows.filter((r) => r.anio === D.maxY - 1);
-  let tot = 0, totPrev = 0;
+  let tot = 0, totPrev = 0, totP = 0, totPPrev = 0;
   for (const g of G) {
     const r = cur.find((x) => x.g === g.k); const p = prev.find((x) => x.g === g.k); if (!r) continue;
-    tot += r.valor || 0; totPrev += p?.valor || 0;
+    tot += r.valor || 0; totPrev += p?.valor || 0; totP += r.valorProd || 0; totPPrev += p?.valorProd || 0;
     const c = el('article', 'card');
     const h = el('h2'); const sw = el('span', 'sw'); sw.style.background = g.c; h.append(sw, document.createTextNode(`${g.n} ${r.camp}`)); h.append(el('span', 'tag', 'proyectada')); c.append(h);
     const big = el('div', 'big'); big.append(mt(r.prod) + ' Mt', el('small', null, ' producción')); c.append(big);
@@ -177,6 +183,7 @@ function renderKpis() {
     add('% exportado', r.prod ? f0(r.expo / r.prod * 100) + '%' : '—');
     if (r.mol) add('Molienda', mt(r.mol) + ' Mt');
     add('FOB prom. estimado', 'US$ ' + f0(r.fob));
+    add('Valor de la producción', musd(r.valorProd), vs(r.valorProd, p?.valorProd));
     add('Valor exportado', musd(r.valor), vs(r.valor, p?.valor));
     c.append(kv);
     c.append(el('p', 'cap', `USDA, estimación ${r.est}`));
@@ -184,9 +191,12 @@ function renderKpis() {
   }
   const ld = document.getElementById('lede'); ld.replaceChildren();
   const camp = cur[0]?.camp;
-  ld.append('Para la campaña ', Object.assign(el('b'), {textContent: camp}), ' el USDA proyecta exportar granos por ', Object.assign(el('b'), {textContent: musd(tot)}),
-    ' a precios FOB oficiales', totPrev ? ', ' : '.');
-  if (totPrev) { const d = (tot / totPrev - 1) * 100; ld.append(Object.assign(el('b'), {textContent: fs1(d) + '%'}), ` contra ${prev[0].camp} (${musd(totPrev)}).`); }
+  const B = (t) => Object.assign(el('b'), {textContent: t});
+  ld.append('A precios FOB oficiales, la producción proyectada de la campaña ', B(camp), ' vale ', B(musd(totP)));
+  if (totPPrev) ld.append(' (', B(fs1((totP / totPPrev - 1) * 100) + '%'), ` vs ${prev[0].camp})`);
+  ld.append(' y lo que el USDA proyecta exportar como grano, ', B(musd(tot)));
+  if (totPrev) ld.append(' (', B(fs1((tot / totPrev - 1) * 100) + '%'), ')');
+  ld.append('.');
 }
 
 function segG(id, key, draw) {
@@ -285,10 +295,13 @@ function drawProd() {
 function drawValor() {
   const host = document.getElementById('g-valor'); host.dataset.label = 'Valor de las exportaciones por campaña';
   const sel = S.gValor; const gs = sel === 'todos' ? G : G.filter((g) => g.k === sel);
-  const data = D.camps.map((c) => { const o = {camp: c}; for (const g of gs) { const r = D.rows.find((x) => x.camp === c && x.g === g.k); o[g.k] = r?.valor; o['r_' + g.k] = r; o.proy = r?.proy; } return o; });
+  const P = S.medida === 'prod';
+  document.getElementById('cap-valor').textContent = (P ? 'Toneladas producidas' : 'Toneladas exportadas como grano') + ' en la campaña × precio FOB oficial promedio de sus 12 meses de comercialización. Para los meses que todavía no pasaron se usa el FOB a futuro del último precio oficial publicado.' + (P ? ' Es un valor bruto a precio de exportación: incluye lo que se consume o se procesa en el país.' : '');
+  const vk = P ? 'valorProd' : 'valor', tk = P ? 'prod' : 'expo';
+  const data = D.camps.map((c) => { const o = {camp: c}; for (const g of gs) { const r = D.rows.find((x) => x.camp === c && x.g === g.k); o[g.k] = r?.[vk]; o['r_' + g.k] = r; o.proy = r?.proy; } return o; });
   barChart(host, {data, keys: gs.map((g) => g.k), colors: Object.fromEntries(gs.map((g) => [g.k, g.c])), stacked: true, yFmt: (v) => 'US$ ' + f0(v / 1e6) + ' M',
-    tipFn: (d) => { const out = [el('div', 't', `Campaña ${d.camp}${d.proy ? ' (proyectada)' : ''}`), el('div', 'h', 'Toneladas × FOB promedio')];
-      for (const g of [...gs].reverse()) { const r = d['r_' + g.k]; if (r && r.valor) out.push(row(g.n, `${mt(r.expo)} Mt × US$ ${f0(r.fob)} = ${musd(r.valor)}`, g.c)); }
+    tipFn: (d) => { const out = [el('div', 't', `Campaña ${d.camp}${d.proy ? ' (proyectada)' : ''}`), el('div', 'h', (P ? 'Producción' : 'Exportación') + ' × FOB promedio')];
+      for (const g of [...gs].reverse()) { const r = d['r_' + g.k]; if (r && r[vk]) out.push(row(g.n, `${mt(r[tk])} Mt × US$ ${f0(r.fob)} = ${musd(r[vk])}`, g.c)); }
       if (gs.length > 1) out.push(row('Total', musd(d3.sum(gs, (g) => d[g.k] || 0))));
       const anyFwd = gs.some((g) => d['r_' + g.k]?.fwdMeses > 0); if (anyFwd) out.push(el('div', 'h', 'Incluye FOB a futuro del ' + (D.fobDate ? D.fobDate.split('-').reverse().join('/') : 'último día')));
       return out; }});
@@ -303,10 +316,10 @@ function renderTabla() {
     const c0 = el('td', null, r.camp); if (r.proy) c0.append(el('span', 'tag', 'proy.'));
     const c1 = el('td'); const sw = el('span', 'sw'); sw.style.background = g.c; sw.style.marginRight = '6px'; c1.append(sw, g.n);
     tr.append(c0, c1, el('td', null, mt(r.prod)), el('td', null, mt(r.expo)), el('td', null, r.prod ? f0(r.expo / r.prod * 100) + '%' : '—'), el('td', null, r.mol ? mt(r.mol) : '—'),
-      el('td', null, r.fob ? f0(r.fob) + (r.fwdMeses ? ' *' : '') : '—'), el('td', null, r.valor ? f0(r.valor / 1e6) : '—'));
+      el('td', null, r.fob ? f0(r.fob) + (r.fwdMeses ? ' *' : '') : '—'), el('td', null, r.valorProd ? f0(r.valorProd / 1e6) : '—'), el('td', null, r.valor ? f0(r.valor / 1e6) : '—'));
     tb.append(tr);
   }
-  const tr = el('tr'); const td = el('td', 'cap', '* Incluye meses valuados con el FOB a futuro del último precio oficial publicado.'); td.colSpan = 8; tr.append(td); tb.append(tr);
+  const tr = el('tr'); const td = el('td', 'cap', '* Incluye meses valuados con el FOB a futuro del último precio oficial publicado.'); td.colSpan = 9; tr.append(td); tb.append(tr);
 }
 
 async function load() {
@@ -314,6 +327,7 @@ async function load() {
     const v = Date.now();
     const [psd, fob] = await Promise.all([d3.csv('data/produccion/psd.csv?v=' + v), d3.csv('data/produccion/fob.csv?v=' + v)]);
     prepare(psd, fob);
+    document.querySelectorAll('#sel-medida button').forEach((b) => b.addEventListener('click', () => { S.medida = b.dataset.m; document.querySelectorAll('#sel-medida button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); drawValor(); }));
     segG('sel-prod', 'gProd', drawProd); segG('sel-valor', 'gValor', drawValor);
     renderKpis(); drawProd(); drawValor(); renderTabla();
     let rt; new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(() => { drawProd(); drawValor(); }, 150); }).observe(document.querySelector('.bx'));
