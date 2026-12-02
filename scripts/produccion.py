@@ -3,6 +3,11 @@
 Genera:
   data/produccion/psd.csv   campana, grano, anio, produccion_t, exportacion_t, consumo_t, stock_final_t, estimacion
   data/produccion/fob.csv   mes (AAAA-MM), grano, fob_usd, tipo (spot = precio del mes, forward = posición futura del último FOB)
+  data/produccion/fas.csv   mes, grano, fas_pesos, a3500, fas_usd  (FAS teórico oficial, promedio mensual, convertido al A3500)
+
+Usa además:
+  data/produccion/fas_pesos_mensual.csv  historia del FAS teórico (promedios mensuales en $/t, desde 2010, exportada de la Secretaría)
+  data/produccion/fas_pesos_diario.csv   FAS teórico diario que este script agrega cada día desde la página de precios oficial
 
 Fuentes:
   - USDA FAS, Production, Supply and Distribution (PSD), descarga completa en CSV.
@@ -12,6 +17,7 @@ Uso: python scripts/produccion.py
 import csv
 import datetime as dt
 import io
+import re
 import sys
 import time
 import zipfile
@@ -30,6 +36,8 @@ ATTRS = {"Production": "produccion_t", "Exports": "exportacion_t", "Domestic Con
          "Total Distribution": None, "Ending Stocks": "stock_final_t", "Crush": "molienda_t"}
 DESDE = 2010
 FOB_API = "https://www.magyp.gob.ar/sitio/areas/ss_mercados_agropecuarios/ws/ssma/precios_fob.php"
+PRECIOS = "https://www.magyp.gob.ar/mercadosagropecuarios/precios.php"
+BCRA = "https://api.bcra.gob.ar/estadisticas/v4.0/monetarias/5"
 # prefijos NCM del grano a granel; se toma el menor precio entre las posiciones del prefijo
 FOB_NCM = {"trigo": ("100199", "100190"), "maiz": ("100590",), "soja": ("120190", "120100"), "girasol": ("120600",)}
 
@@ -100,6 +108,17 @@ def fob():
     hoy = dt.date.today()
     filas = []
     y, m = DESDE, 1
+    previo = OUT / "fob.csv"
+    if previo.exists():
+        # se reutilizan los meses cerrados; se vuelven a pedir los dos últimos y las posiciones a futuro
+        corte = dt.date(hoy.year, hoy.month, 1) - dt.timedelta(days=32)
+        corte_s = f"{corte.year}-{corte.month:02d}"
+        with previo.open() as fh:
+            for r in csv.DictReader(fh):
+                if r["tipo"] == "spot" and r["mes"] < corte_s:
+                    filas.append(r)
+        if filas:
+            y, m = corte.year, corte.month
     ultimo_posts, ultima_fecha = None, None
     while (y, m) <= (hoy.year, hoy.month):
         posts = []
@@ -147,6 +166,86 @@ def fob():
     return filas
 
 
+def num(txt):
+    return float(txt.replace(".", "").replace(",", "."))
+
+
+def fas_diario():
+    """Lee el FAS teórico del día desde la página de precios oficial y lo agrega a fas_pesos_diario.csv."""
+    path = OUT / "fas_pesos_diario.csv"
+    filas = {}
+    if path.exists():
+        with path.open() as fh:
+            filas = {r["fecha"]: r for r in csv.DictReader(fh)}
+    try:
+        html = get(PRECIOS, tries=2).text
+    except Exception as e:  # noqa: BLE001
+        print(f"  no se pudo leer la página de precios: {e}")
+        return filas
+    texto = re.sub(r"<[^>]+>", " ", html)
+    texto = re.sub(r"\s+", " ", texto)
+    mf = re.search(r"Cotizaciones de granos a:\s*(\d{2})/(\d{2})/(\d{4})", texto)
+    if not mf:
+        print("  página de precios sin fecha reconocible")
+        return filas
+    fecha = f"{mf.group(3)}-{mf.group(2)}-{mf.group(1)}"
+    fila = {"fecha": fecha}
+    # la página muestra los granos en este orden (los nombres son imágenes): trigo, maíz, girasol, soja, sorgo, cebadas
+    bloque = texto[mf.end():]
+    pares = re.findall(r"FOB:\s*([\d.,]+)\s*USD/t\s*[^$]{0,40}?:\s*([\d.]+)\s*\$/t", bloque)
+    for grano, (fob_txt, fas_txt) in zip(("trigo", "maiz", "girasol", "soja"), pares):
+        fila[grano] = f"{num(fas_txt):.0f}"
+    if len(fila) == 5:
+        filas[fecha] = fila
+        print(f"  FAS del {fecha}: {fila}")
+    else:
+        print(f"  FAS incompleto en la página: {fila}")
+    with path.open("w", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=["fecha", "trigo", "maiz", "soja", "girasol"], lineterminator="\n")
+        w.writeheader()
+        for f in sorted(filas):
+            w.writerow(filas[f])
+    return filas
+
+
+def a3500_mensual(desde):
+    tc = {}
+    offset = 0
+    while True:
+        j = get(BCRA, {"desde": desde.isoformat(), "hasta": dt.date.today().isoformat(), "limit": 3000, "offset": offset}).json()
+        det = j["results"][0]["detalle"]
+        for x in det:
+            tc.setdefault(x["fecha"][:7], []).append(float(x["valor"]))
+        if len(det) < 3000:
+            break
+        offset += 3000
+    return {k: sum(v) / len(v) for k, v in tc.items()}
+
+
+def fas():
+    hist = {}
+    with (OUT / "fas_pesos_mensual.csv").open() as fh:
+        for r in csv.DictReader(fh):
+            hist[r["mes"]] = {g: float(r[g]) for g in FOB_NCM}
+    diario = fas_diario()
+    por_mes = {}
+    for f, r in diario.items():
+        for g in FOB_NCM:
+            if r.get(g):
+                por_mes.setdefault(f[:7], {}).setdefault(g, []).append(float(r[g]))
+    for mes, d in por_mes.items():
+        if mes >= max(hist):  # el mes en curso y los siguientes salen del registro diario
+            hist[mes] = {g: sum(v) / len(v) for g, v in d.items()}
+    tc = a3500_mensual(dt.date(DESDE, 1, 1))
+    filas = []
+    for mes in sorted(hist):
+        if mes not in tc:
+            continue
+        for g, v in hist[mes].items():
+            filas.append({"mes": mes, "grano": g, "fas_pesos": f"{v:.0f}", "a3500": f"{tc[mes]:.4f}", "fas_usd": f"{v / tc[mes]:.1f}"})
+    return filas
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     p = psd()
@@ -163,6 +262,13 @@ def main():
         w.writeheader()
         w.writerows(f)
     print(f"FOB: {len(f)} filas. Última: {f[-1] if f else None}")
+    print("FAS teórico…")
+    fa = fas()
+    with (OUT / "fas.csv").open("w", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=["mes", "grano", "fas_pesos", "a3500", "fas_usd"], lineterminator="\n")
+        w.writeheader()
+        w.writerows(fa)
+    print(f"FAS: {len(fa)} filas. Última: {fa[-1] if fa else None}")
     return 0
 
 

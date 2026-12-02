@@ -99,7 +99,8 @@ details summary{cursor:pointer}
     <h2>Valor a precio FOB oficial</h2>
     <div class="ctrls">
       <div class="seg" role="group" aria-label="Qué valorizar" id="sel-medida">
-        <button type="button" data-m="prod" aria-pressed="true">Producción</button>
+        <button type="button" data-m="prod" aria-pressed="true">Producción a FOB</button>
+        <button type="button" data-m="reparto" aria-pressed="false">Productor vs. retenciones</button>
         <button type="button" data-m="expo" aria-pressed="false">Exportación</button>
       </div>
       <div class="seg" role="group" aria-label="Grano" id="sel-valor"></div>
@@ -111,7 +112,7 @@ details summary{cursor:pointer}
   <section class="panel" id="tabla-sec">
     <h2>Detalle por campaña</h2>
     <div class="tw"><table>
-      <thead><tr><th>Campaña</th><th>Grano</th><th>Producción (Mt)</th><th>Exportación (Mt)</th><th>% exportado</th><th>Molienda (Mt)</th><th>FOB prom. (USD/t)</th><th>Valor producción (US$ M)</th><th>Valor exportado (US$ M)</th></tr></thead>
+      <thead><tr><th>Campaña</th><th>Grano</th><th>Producción (Mt)</th><th>Exportación (Mt)</th><th>% exportado</th><th>Molienda (Mt)</th><th>FOB prom. (USD/t)</th><th>FAS prom. (USD/t)</th><th>Producción a FOB (US$ M)</th><th>Producción a FAS (US$ M)</th><th>Retenciones y gastos (US$ M)</th><th>Valor exportado (US$ M)</th></tr></thead>
       <tbody id="tabla"></tbody>
     </table></div>
   </section>
@@ -124,7 +125,9 @@ details summary{cursor:pointer}
       <li>Exportación = grano sin procesar. La soja y el girasol se exportan sobre todo como harina y aceite: por eso se muestra la molienda aparte y la exportación de grano es baja.</li>
       <li>Precio FOB: precios FOB oficiales de la Secretaría de Agricultura (un día por mes), posición a granel de menor precio para el mes de embarque.</li>
       <li>El valor exportado es una estimación (toneladas × FOB promedio), no el valor declarado en aduana.</li>
-      <li>El valor de la producción es bruto y a precio FOB (paridad de exportación): valúa toda la cosecha como si se vendiera al exterior, sin descontar fletes, gastos ni derechos de exportación. Es una medida del tamaño de la cosecha en dólares, no del ingreso del productor (que se aproxima mejor con el FAS).</li>
+      <li>Producción a FOB: valor bruto a precio de exportación, sin descontar fletes, gastos ni derechos de exportación. Mide el tamaño de la cosecha en dólares.</li>
+      <li>Producción a FAS: toneladas × FAS teórico oficial de la Secretaría de Agricultura (FOB − derechos de exportación − gastos de exportación), promedio mensual en pesos convertido al A3500. Aproxima lo que cobra el productor en puerto, antes de fletes y comisiones. En soja y girasol el FAS teórico es la capacidad de pago de la industria aceitera. Para los meses futuros se aplica al FOB a futuro la relación FAS/FOB del último mes.</li>
+      <li>Retenciones y gastos = producción a FOB − producción a FAS. Con tipo de cambio diferencial (dólar soja 2022–2023, dólar exportador dic-2023 a abr-2025) el FAS en pesos se calculó a un dólar mayor que el oficial: convertido al A3500 sobreestima lo que cobra el productor y subestima retenciones y gastos en esas campañas.</li>
     </ul>
   </details>
 </div>
@@ -142,22 +145,33 @@ let D = {};
 function el(tag, cls, txt) { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
 const row = (label, value, color) => { const r = el('div', 'r'); const a = el('span'); if (color) { const s = el('span', 'sw'); s.style.background = color; a.append(s); } a.append(document.createTextNode(label)); r.append(a, el('span', null, value)); return r; };
 
-function prepare(psd, fob) {
+function prepare(psd, fob, fas) {
   const fobMap = {}; let fobDate = null;
   for (const r of fob) { (fobMap[r.grano] ||= {})[r.mes] = {p: +r.fob_usd, t: r.tipo}; if (r.tipo === 'forward') fobDate = r.fecha_fob; }
+  const fasMap = {}; const ratio = {};
+  for (const r of fas) (fasMap[r.grano] ||= {})[r.mes] = +r.fas_usd;
+  // relación FAS/FOB del último mes con ambos datos: se usa para proyectar el FAS de los meses futuros
+  for (const g of G) { const ms = Object.keys(fasMap[g.k] || {}).filter((m) => fobMap[g.k]?.[m]).sort(); const m = ms[ms.length - 1]; if (m) ratio[g.k] = fasMap[g.k][m] / fobMap[g.k][m].p; }
   const rows = psd.map((r) => {
     const g = G.find((x) => x.k === r.grano);
     // meses de la campaña: desde el mes w del año 'anio' (trigo: dic del año anio) durante 12 meses
     // trigo: cosecha dic del año 'anio'; soja, maíz y girasol se cosechan el año siguiente
     const months = []; let y = +r.anio + (r.grano === 'trigo' ? 0 : 1), m = g.w;
     for (let i = 0; i < 12; i++) { months.push(`${y}-${String(m).padStart(2, '0')}`); m++; if (m === 13) { m = 1; y++; } }
-    let last = null; const precios = []; let fwd = 0;
-    for (const mm of months) { const v = fobMap[r.grano]?.[mm]; if (v) { last = v.p; precios.push(v.p); if (v.t === 'forward') fwd++; } else if (last != null) { precios.push(last); fwd++; } }
+    let last = null; const precios = []; const fasP = []; let fwd = 0;
+    for (const mm of months) {
+      const v = fobMap[r.grano]?.[mm]; let p = null;
+      if (v) { last = v.p; p = v.p; if (v.t === 'forward') fwd++; } else if (last != null) { p = last; fwd++; }
+      if (p == null) continue; precios.push(p);
+      const fa = fasMap[r.grano]?.[mm]; fasP.push(fa != null ? fa : p * (ratio[r.grano] || 1));
+    }
+    const fasAvg = fasP.length ? d3.mean(fasP) : null;
     const fobAvg = precios.length ? d3.mean(precios) : null;
     const expo = r.exportacion_t ? +r.exportacion_t : null;
     return {camp: r.campana, anio: +r.anio, g: r.grano, prod: r.produccion_t ? +r.produccion_t : null, expo, mol: r.molienda_t ? +r.molienda_t : null,
       est: r.estimacion, fob: fobAvg, fwdMeses: fwd, mesesFob: precios.length, valor: expo != null && fobAvg != null ? expo * fobAvg : null,
-      valorProd: r.produccion_t && fobAvg != null ? +r.produccion_t * fobAvg : null, desde: months[0], hasta: months[11]};
+      valorProd: r.produccion_t && fobAvg != null ? +r.produccion_t * fobAvg : null,
+      fas: fasAvg, valorFas: r.produccion_t && fasAvg != null ? +r.produccion_t * fasAvg : null, desde: months[0], hasta: months[11]};
   });
   const maxY = d3.max(rows, (r) => r.anio);
   for (const r of rows) r.proy = r.anio === maxY;
@@ -168,10 +182,10 @@ function prepare(psd, fob) {
 function renderKpis() {
   const host = document.getElementById('kpis'); host.replaceChildren();
   const cur = D.rows.filter((r) => r.anio === D.maxY), prev = D.rows.filter((r) => r.anio === D.maxY - 1);
-  let tot = 0, totPrev = 0, totP = 0, totPPrev = 0;
+  let tot = 0, totPrev = 0, totP = 0, totPPrev = 0, totF = 0;
   for (const g of G) {
     const r = cur.find((x) => x.g === g.k); const p = prev.find((x) => x.g === g.k); if (!r) continue;
-    tot += r.valor || 0; totPrev += p?.valor || 0; totP += r.valorProd || 0; totPPrev += p?.valorProd || 0;
+    tot += r.valor || 0; totPrev += p?.valor || 0; totP += r.valorProd || 0; totPPrev += p?.valorProd || 0; totF += r.valorFas || 0;
     const c = el('article', 'card');
     const h = el('h2'); const sw = el('span', 'sw'); sw.style.background = g.c; h.append(sw, document.createTextNode(`${g.n} ${r.camp}`)); h.append(el('span', 'tag', 'proyectada')); c.append(h);
     const big = el('div', 'big'); big.append(mt(r.prod) + ' Mt', el('small', null, ' producción')); c.append(big);
@@ -182,8 +196,10 @@ function renderKpis() {
     add('Exportación', mt(r.expo) + ' Mt', vs(r.expo, p?.expo));
     add('% exportado', r.prod ? f0(r.expo / r.prod * 100) + '%' : '—');
     if (r.mol) add('Molienda', mt(r.mol) + ' Mt');
-    add('FOB prom. estimado', 'US$ ' + f0(r.fob));
-    add('Valor de la producción', musd(r.valorProd), vs(r.valorProd, p?.valorProd));
+    add('FOB / FAS prom.', `US$ ${f0(r.fob)} / ${f0(r.fas)}`);
+    add('Producción a FOB', musd(r.valorProd), vs(r.valorProd, p?.valorProd));
+    add('Producción a FAS (productor)', musd(r.valorFas), vs(r.valorFas, p?.valorFas));
+    add('Retenciones y gastos', musd(r.valorProd - r.valorFas));
     add('Valor exportado', musd(r.valor), vs(r.valor, p?.valor));
     c.append(kv);
     c.append(el('p', 'cap', `USDA, estimación ${r.est}`));
@@ -194,7 +210,7 @@ function renderKpis() {
   const B = (t) => Object.assign(el('b'), {textContent: t});
   ld.append('A precios FOB oficiales, la producción proyectada de la campaña ', B(camp), ' vale ', B(musd(totP)));
   if (totPPrev) ld.append(' (', B(fs1((totP / totPPrev - 1) * 100) + '%'), ` vs ${prev[0].camp})`);
-  ld.append(' y lo que el USDA proyecta exportar como grano, ', B(musd(tot)));
+  ld.append('. De eso, al productor le quedarían ', B(musd(totF)), ' a precio FAS y ', B(musd(totP - totF)), ' irían a retenciones y gastos de exportación. Lo que el USDA proyecta exportar como grano vale ', B(musd(tot)));
   if (totPrev) ld.append(' (', B(fs1((tot / totPrev - 1) * 100) + '%'), ')');
   ld.append('.');
 }
@@ -293,17 +309,35 @@ function drawProd() {
 }
 
 function drawValor() {
-  const host = document.getElementById('g-valor'); host.dataset.label = 'Valor de las exportaciones por campaña';
+  const host = document.getElementById('g-valor'); host.dataset.label = 'Valor de la cosecha por campaña';
   const sel = S.gValor; const gs = sel === 'todos' ? G : G.filter((g) => g.k === sel);
-  const P = S.medida === 'prod';
-  document.getElementById('cap-valor').textContent = (P ? 'Toneladas producidas' : 'Toneladas exportadas como grano') + ' en la campaña × precio FOB oficial promedio de sus 12 meses de comercialización. Para los meses que todavía no pasaron se usa el FOB a futuro del último precio oficial publicado.' + (P ? ' Es un valor bruto a precio de exportación: incluye lo que se consume o se procesa en el país.' : '');
+  const M = S.medida;
+  const cap = {prod: 'Toneladas producidas en la campaña × precio FOB oficial promedio de sus 12 meses de comercialización. Es un valor bruto a precio de exportación: incluye lo que se consume o se procesa en el país.',
+    reparto: 'Valor de la producción a FOB partido en dos: lo que cobra el productor (toneladas × FAS teórico oficial) y la diferencia FOB − FAS, que son las retenciones y los gastos de exportación.',
+    expo: 'Toneladas exportadas como grano en la campaña × precio FOB oficial promedio de sus 12 meses de comercialización.'}[M];
+  document.getElementById('cap-valor').textContent = cap + ' Para los meses que todavía no pasaron se usa el FOB a futuro del último precio oficial publicado.';
+  const fecha = D.fobDate ? D.fobDate.split('-').reverse().join('/') : 'último día';
+  if (M === 'reparto') {
+    const colorP = sel === 'todos' ? 'var(--ok)' : gs[0].c;
+    const data = D.camps.map((c) => { const rs = gs.map((g) => D.rows.find((x) => x.camp === c && x.g === g.k)).filter(Boolean);
+      const fas = d3.sum(rs, (r) => r.valorFas || 0), fob = d3.sum(rs, (r) => r.valorProd || 0);
+      return {camp: c, proy: rs[0]?.proy, fas, dif: Math.max(0, fob - fas), fob, rs}; });
+    barChart(host, {data, keys: ['fas', 'dif'], colors: {fas: colorP, dif: 'var(--ref)'}, stacked: true, yFmt: (v) => 'US$ ' + f0(v / 1e6) + ' M',
+      tipFn: (d) => { const out = [el('div', 't', `Campaña ${d.camp}${d.proy ? ' (proyectada)' : ''}`), row('Valor a FOB', musd(d.fob)), row('Productor (FAS)', `${musd(d.fas)} · ${f0(d.fas / d.fob * 100)}%`, colorP), row('Retenciones y gastos', `${musd(d.dif)} · ${f0(d.dif / d.fob * 100)}%`, 'var(--ref)')];
+        if (d.rs.length > 1) { out.push(el('div', 'h', 'FAS por grano')); for (const r of d.rs) { const g = G.find((x) => x.k === r.g); out.push(row(g.n, `${mt(r.prod)} Mt × US$ ${f0(r.fas)} = ${musd(r.valorFas)}`, g.c)); } }
+        else if (d.rs[0]) { const r = d.rs[0]; out.push(el('div', 'h', 'Precios promedio'), row('FOB', 'US$ ' + f0(r.fob)), row('FAS', 'US$ ' + f0(r.fas))); }
+        if (d.rs.some((r) => r.fwdMeses > 0)) out.push(el('div', 'h', 'Incluye precios a futuro del ' + fecha));
+        return out; }});
+    return;
+  }
+  const P = M === 'prod';
   const vk = P ? 'valorProd' : 'valor', tk = P ? 'prod' : 'expo';
   const data = D.camps.map((c) => { const o = {camp: c}; for (const g of gs) { const r = D.rows.find((x) => x.camp === c && x.g === g.k); o[g.k] = r?.[vk]; o['r_' + g.k] = r; o.proy = r?.proy; } return o; });
   barChart(host, {data, keys: gs.map((g) => g.k), colors: Object.fromEntries(gs.map((g) => [g.k, g.c])), stacked: true, yFmt: (v) => 'US$ ' + f0(v / 1e6) + ' M',
     tipFn: (d) => { const out = [el('div', 't', `Campaña ${d.camp}${d.proy ? ' (proyectada)' : ''}`), el('div', 'h', (P ? 'Producción' : 'Exportación') + ' × FOB promedio')];
       for (const g of [...gs].reverse()) { const r = d['r_' + g.k]; if (r && r[vk]) out.push(row(g.n, `${mt(r[tk])} Mt × US$ ${f0(r.fob)} = ${musd(r[vk])}`, g.c)); }
       if (gs.length > 1) out.push(row('Total', musd(d3.sum(gs, (g) => d[g.k] || 0))));
-      const anyFwd = gs.some((g) => d['r_' + g.k]?.fwdMeses > 0); if (anyFwd) out.push(el('div', 'h', 'Incluye FOB a futuro del ' + (D.fobDate ? D.fobDate.split('-').reverse().join('/') : 'último día')));
+      if (gs.some((g) => d['r_' + g.k]?.fwdMeses > 0)) out.push(el('div', 'h', 'Incluye FOB a futuro del ' + fecha));
       return out; }});
 }
 
@@ -316,17 +350,17 @@ function renderTabla() {
     const c0 = el('td', null, r.camp); if (r.proy) c0.append(el('span', 'tag', 'proy.'));
     const c1 = el('td'); const sw = el('span', 'sw'); sw.style.background = g.c; sw.style.marginRight = '6px'; c1.append(sw, g.n);
     tr.append(c0, c1, el('td', null, mt(r.prod)), el('td', null, mt(r.expo)), el('td', null, r.prod ? f0(r.expo / r.prod * 100) + '%' : '—'), el('td', null, r.mol ? mt(r.mol) : '—'),
-      el('td', null, r.fob ? f0(r.fob) + (r.fwdMeses ? ' *' : '') : '—'), el('td', null, r.valorProd ? f0(r.valorProd / 1e6) : '—'), el('td', null, r.valor ? f0(r.valor / 1e6) : '—'));
+      el('td', null, r.fob ? f0(r.fob) + (r.fwdMeses ? ' *' : '') : '—'), el('td', null, r.fas ? f0(r.fas) : '—'), el('td', null, r.valorProd ? f0(r.valorProd / 1e6) : '—'), el('td', null, r.valorFas ? f0(r.valorFas / 1e6) : '—'), el('td', null, r.valorProd && r.valorFas ? f0((r.valorProd - r.valorFas) / 1e6) : '—'), el('td', null, r.valor ? f0(r.valor / 1e6) : '—'));
     tb.append(tr);
   }
-  const tr = el('tr'); const td = el('td', 'cap', '* Incluye meses valuados con el FOB a futuro del último precio oficial publicado.'); td.colSpan = 9; tr.append(td); tb.append(tr);
+  const tr = el('tr'); const td = el('td', 'cap', '* Incluye meses valuados con el FOB a futuro del último precio oficial publicado.'); td.colSpan = 12; tr.append(td); tb.append(tr);
 }
 
 async function load() {
   try {
     const v = Date.now();
-    const [psd, fob] = await Promise.all([d3.csv('data/produccion/psd.csv?v=' + v), d3.csv('data/produccion/fob.csv?v=' + v)]);
-    prepare(psd, fob);
+    const [psd, fob, fas] = await Promise.all([d3.csv('data/produccion/psd.csv?v=' + v), d3.csv('data/produccion/fob.csv?v=' + v), d3.csv('data/produccion/fas.csv?v=' + v)]);
+    prepare(psd, fob, fas);
     document.querySelectorAll('#sel-medida button').forEach((b) => b.addEventListener('click', () => { S.medida = b.dataset.m; document.querySelectorAll('#sel-medida button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); drawValor(); }));
     segG('sel-prod', 'gProd', drawProd); segG('sel-valor', 'gValor', drawValor);
     renderKpis(); drawProd(); drawValor(); renderTabla();
