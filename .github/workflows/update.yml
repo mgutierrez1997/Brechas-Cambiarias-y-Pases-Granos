@@ -33,6 +33,8 @@ jobs:
           fi
       - name: Bajar granos y futuros (A3)
         run: python scripts/granos.py
+      - name: Producción, exportación, FOB y FAS
+        run: python scripts/produccion.py
       - name: Guardar cambios
         run: |
           git add data

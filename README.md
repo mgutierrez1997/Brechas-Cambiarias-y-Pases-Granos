@@ -22,12 +22,21 @@ Dashboard de las brechas entre los tipos de cambio de Argentina desde 2013:
 - **Curva de futuros actual** de A3 Mercados por grano, con el pase contra la posición anterior en **USD/t, % directo y TNA**, y contra el disponible.
 - **Pases históricos** entre dos posiciones (por ejemplo soja mayo → julio): una línea por año según los días al vencimiento, en USD/t, % directo o TNA, con tabla del pase a 120, 60 y 30 días y al vencimiento.
 
+### Página "Producción y exportación" (`produccion.html`)
+
+- **Producción, exportación y molienda por campaña** de soja, maíz, trigo y girasol desde 2010/11, con la **proyección de la campaña nueva** (USDA PSD).
+- **Valor de la cosecha** por campaña: producción a **FOB oficial** (dólares que mueve la cosecha), producción a **FAS teórico** (lo que cobra el productor en puerto) y la diferencia (**retenciones y gastos de exportación**), más el valor de lo exportado como grano.
+- Tabla por campaña y grano con toneladas, precios promedio y valores.
+
 ## Fuentes
 
 | Serie | Fuente |
 |---|---|
 | CCL y MEP | Valor de referencia diario de [Ámbito Financiero](https://www.ambito.com/contenidos/dolar.html) |
 | Spot | Tipo de cambio mayorista Com. A3500, [API de estadísticas del BCRA](https://api.bcra.gob.ar) (variable 5) |
+| Producción, exportación y molienda | USDA FAS, base [PSD](https://apps.fas.usda.gov/psdonline/) (Argentina; incluye proyección de la campaña nueva) |
+| FOB oficial | Secretaría de Agricultura, API de precios FOB oficiales (un día por mes y posiciones a futuro) |
+| FAS teórico | Secretaría de Agricultura, FAS teórico con derecho de exportación completo (promedio mensual en $/t, convertido al A3500) |
 | Granos (disponible y futuros) | Precios de ajuste del [Centro de Estadísticas de Mercado de A3 Mercados](https://cem.matbarofex.com.ar) (desde 2020; girasol en pesos desde 03/2025) |
 
 Brecha A / B = (A ÷ B − 1) × 100, con el cierre de cada día hábil con A3500 publicado. La serie de MEP de Ámbito arranca el 20/03/2020.
@@ -44,6 +53,9 @@ data/hitos.json         hitos del gráfico (id, fecha, tipo, titulo, detalle)
 data/granos/            disponible.csv (fecha, grano, pesos, a3500, usd) y futuros.csv (ajustes por posición)
 scripts/update.py       baja los últimos cierres y actualiza data/fx.csv
 scripts/granos.py       baja disponible y futuros de A3 desde 2020 y el A3500
+produccion.html         producción, exportación y valor de la cosecha por campaña
+data/produccion/        psd.csv, fob.csv, fas.csv y la historia del FAS en pesos
+scripts/produccion.py   baja USDA PSD, FOB y FAS oficiales y el A3500
 .github/workflows/      actualización automática diaria (GitHub Actions)
 ```
 
