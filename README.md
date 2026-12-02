@@ -49,7 +49,7 @@ scripts/granos.py       baja disponible y futuros de A3 desde 2020 y el A3500
 
 ## Actualización
 
-El workflow **Actualizar datos** corre de lunes a viernes a las 19:10 (hora de Buenos Aires), actualiza brechas y granos, y commitea los datos nuevos. También se puede correr a mano desde la pestaña *Actions → Actualizar datos → Run workflow*.
+El workflow **Actualizar datos** corre de lunes a viernes dos veces (hora de Buenos Aires): a las 19:10, después del cierre, y a las 10:30, para completar el día anterior si el BCRA publicó tarde el A3500. Actualiza brechas y granos y commitea los datos nuevos. También se puede correr a mano desde la pestaña *Actions → Actualizar datos → Run workflow*.
 
 Para correrlo localmente:
 
