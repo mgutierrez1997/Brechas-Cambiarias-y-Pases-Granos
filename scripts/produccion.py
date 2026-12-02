@@ -77,9 +77,10 @@ def psd():
 def fob_dia(fecha):
     r = get(FOB_API, {"Fecha": fecha.strftime("%d/%m/%Y")}, tries=2)
     try:
-        return r.json().get("posts") or []
+        j = r.json()
     except ValueError:
         return []
+    return (j.get("posts") or []) if isinstance(j, dict) else []
 
 
 def precio_grano(posts, grano, y, m):
