@@ -81,6 +81,26 @@ def a3500(desde, hasta):
         if len(det) < 1000:
             break
         offset += 1000
+    for f, v in a3500_a3(desde, hasta).items():
+        out.setdefault(f, v)
+    return out
+
+
+A3_SPOT = "https://apicem.matbarofex.com.ar/api/v2/spot-prices"
+
+
+def a3500_a3(desde, hasta):
+    """A3500 publicado por A3 Mercados (spot "BCRA"). Sale el mismo día; la API del BCRA a veces tarda 1 o 2 días."""
+    out = {}
+    try:
+        r = requests.get(A3_SPOT, params={"spot": "BCRA", "from": desde.isoformat(), "to": hasta.isoformat(), "market": "ROFX",
+                                          "pageSize": 5000, "page": 1}, headers=HEADERS, timeout=60)
+        r.raise_for_status()
+        for x in r.json().get("data") or []:
+            if x.get("price"):
+                out[x["dateTime"][:10]] = float(x["price"])
+    except Exception as e:  # noqa: BLE001
+        print(f"  A3500 de A3 no disponible: {e}")
     return out
 
 
